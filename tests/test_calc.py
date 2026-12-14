@@ -1,7 +1,7 @@
 """날짜 계산 모듈(calc.py) 동작 명세.
 
 각 테스트는 Given(기념일, 오늘) / When(계산) / Then(결과) 순서로 쓴다.
-HA 없이 돌아가는 순수 계산만 다룬다.
+HA API를 쓰지 않는 순수 계산만 다룬다. (패키지 임포트 때문에 실행 환경에는 HA가 필요하다.)
 """
 from datetime import date
 import logging
@@ -197,15 +197,54 @@ def test_올해_없는_음력_30일은_29일로_보정하고_경고를_남긴다
     assert "Non-existent date correction" in caplog.text
 
 
-# --- 알려진 버그 (해당 이슈 PR에서 xfail을 뗀다) -----------------------------
+# --- 양력 2월 29일 (#1) ------------------------------------------------------
 
-@pytest.mark.xfail(raises=ValueError, strict=True, reason="#1 양력 2월 29일 평년 처리")
-def test_양력_2월_29일_기념일은_평년에_2월_28일로_계산한다():
+FEB29 = Anniversary(date(2000, 2, 29))
+
+
+def test_양력_2월_29일_기념일은_다음_해가_평년이면_2월_28일로_계산한다():
     # Given 2000-02-29 기념일, 오늘 2026-12-15
-    anniv = Anniversary(date(2000, 2, 29))
-    # When / Then
-    assert d_day(anniv, TODAY) == (75, "2027-02-28")
+    # When / Then 2027년은 평년이라 2027-02-28
+    assert d_day(FEB29, TODAY) == (75, "2027-02-28")
 
+
+def test_평년에는_2월_28일이_양력_2월_29일_기념일_당일이다():
+    # Given 오늘 2026-02-28 (평년)
+    today = date(2026, 2, 28)
+    # When / Then
+    assert is_past(FEB29, today) is False
+    assert d_day(FEB29, today) == (0, "2026-02-28")
+
+
+def test_평년_3월_1일에는_양력_2월_29일_기념일이_지났다():
+    today = date(2026, 3, 1)
+    assert is_past(FEB29, today) is True
+    assert d_day(FEB29, today) == (364, "2027-02-28")
+
+
+def test_올해가_윤년이면_양력_2월_29일_기념일은_2월_29일이다():
+    # Given 오늘 2028-01-01 (윤년)
+    today = date(2028, 1, 1)
+    # When / Then
+    assert d_day(FEB29, today) == (59, "2028-02-29")
+
+
+def test_다음_해가_윤년이면_양력_2월_29일_기념일은_2월_29일이다():
+    today = date(2027, 3, 1)
+    assert d_day(FEB29, today) == (365, "2028-02-29")
+
+
+def test_양력_2월_29일_생일의_속성을_평년에도_만든다():
+    # Given 2000-02-29 생일, 오늘 2026-12-15
+    # When
+    state, attrs = build_state(FEB29, "birth", TODAY)
+    # Then
+    assert state == 75
+    assert attrs["upcoming_count"] == 27
+    assert attrs["korean_age"] == 27
+
+
+# --- 알려진 버그 (해당 이슈 PR에서 xfail을 뗀다) -----------------------------
 
 @pytest.mark.xfail(raises=ValueError, strict=True, reason="#2 오늘이 2월 29일일 때 다음 해 계산")
 def test_오늘이_2월_29일이어도_지난_음력_기념일의_다음_날짜를_준다():
