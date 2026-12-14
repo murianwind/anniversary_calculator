@@ -7,6 +7,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from . import get_entry_config
 from .calc import parse_anniversary_date
 from .const import (
     DOMAIN,
@@ -116,7 +117,7 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
             else:
                 return self.async_create_entry(title="", data=user_input)
 
-        data = user_input if user_input is not None else self.config_entry.data
+        data = user_input if user_input is not None else get_entry_config(self.config_entry)
 
         schema = vol.Schema(
             {

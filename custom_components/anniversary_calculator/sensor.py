@@ -13,6 +13,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import slugify
 import homeassistant.util.dt as dt_util
 
+from . import get_entry_config
 from .calc import Anniversary, YMD, build_state, parse_anniversary_date
 from .const import (
     DOMAIN,
@@ -36,14 +37,15 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """통합 구성요소의 sensor 플랫폼 Entry 설정"""
-    _LOGGER.debug(entry.data)
+    config = get_entry_config(entry)
+    _LOGGER.debug(config)
 
-    date_str: str = entry.data.get(CONF_DATE, "")
-    is_lunar: bool = entry.data.get(CONF_LUNAR)
-    is_intercalation: bool = entry.data.get(CONF_INTERCAL)
-    anniv_type: str = entry.data.get(CONF_TYPE)
-    name: str = entry.data.get(CONF_NAME)
-    unique_id: str = entry.data.get(CONF_UID)
+    date_str: str = config.get(CONF_DATE, "")
+    is_lunar: bool = config.get(CONF_LUNAR)
+    is_intercalation: bool = config.get(CONF_INTERCAL)
+    anniv_type: str = config.get(CONF_TYPE)
+    name: str = config.get(CONF_NAME)
+    unique_id: str = config.get(CONF_UID)
 
     anniv_date: YMD | None = None
     is_mmdd = False
@@ -69,12 +71,13 @@ class AnniversarySensor(SensorEntity):
 
     def __init__(self, entry: ConfigEntry, anniv_date: YMD | None, is_mmdd: bool):
         """Initialize the sensor."""
-        self._name = entry.data.get(CONF_NAME)
+        config = get_entry_config(entry)
+        self._name = config.get(CONF_NAME)
         self._date = anniv_date
-        self._lunar = entry.data.get(CONF_LUNAR)
-        self._intercalation = entry.data.get(CONF_INTERCAL)
-        self._type = entry.data.get(CONF_TYPE)
-        self._unique_id = entry.data.get(CONF_UID)
+        self._lunar = config.get(CONF_LUNAR)
+        self._intercalation = config.get(CONF_INTERCAL)
+        self._type = config.get(CONF_TYPE)
+        self._unique_id = config.get(CONF_UID)
         self._mmdd = is_mmdd
         self.entity_id = f"sensor.{slugify(self._unique_id)}"
         self._state = None
