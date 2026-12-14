@@ -272,3 +272,17 @@ def test_오늘이_2월_29일이고_음력_기념일이_남았으면_올해_날�
     anniv = Anniversary(date(1990, 3, 5), lunar=True)
     # When / Then
     assert d_day(anniv, date(2028, 2, 29)) == (30, "2028-03-30")
+
+
+def test_오늘이_2월_29일이어도_윤달_기념일은_다음_해_날짜를_준다():
+    # Given 음력 2023년 윤2월 1일, 오늘 2028-02-29. 2028·2029년에는 윤2월이 없어 평2월로 계산
+    anniv = Anniversary(date(2023, 2, 1), lunar=True, intercalation=True)
+    # When / Then 음력 2029-02-01 = 양력 2029-03-15
+    assert d_day(anniv, date(2028, 2, 29)) == (380, "2029-03-15")
+
+
+def test_오늘이_2월_29일이어도_없는_음력_30일은_보정한_날짜를_준다():
+    # Given 음력 6/30, 오늘 2028-02-29. 2028년 음력 6월은 29일까지
+    anniv = Anniversary(date(1990, 6, 30), lunar=True)
+    # When / Then 음력 2028-06-29 = 양력 2028-08-19
+    assert d_day(anniv, date(2028, 2, 29)) == ((date(2028, 8, 19) - date(2028, 2, 29)).days, "2028-08-19")
