@@ -1,5 +1,4 @@
 DOMAIN = "anniversary_calculator"
-NAME = "Anniversary Calculator"
 
 MANUFACT   = 'Murianwind'
 MODEL = '기념일 계산기'
