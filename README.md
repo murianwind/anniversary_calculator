@@ -37,9 +37,9 @@
 - Home Assistant 를 재시작합니다.
 
 ### 직접 설치
-- HA 설치 경로 아래 custom_components 에 anniversary-calculator 폴더를 모두 그대로 넣어줍니다.
-- configuration.yaml 파일에 설정을 추가합니다.
+- 이 저장소의 `custom_components/anniversary_calculator` 폴더를 HA 설정 폴더의 `custom_components` 아래에 그대로 복사합니다. (결과: `custom_components/anniversary_calculator/`)
 - Home Assistant 를 재시작합니다.
+- 설정은 아래 [configuration](#configuration)처럼 통합구성요소 추가 화면에서 합니다. configuration.yaml 설정은 지원하지 않습니다.
 
 ## Usage
 
