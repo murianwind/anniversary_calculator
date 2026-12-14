@@ -140,7 +140,9 @@ class AnniversarySensor(RestoreEntity, SensorEntity):
             return
 
         today = dt_util.as_local(dt_util.utcnow()).date()
-        anniv = Anniversary(self._date, self._lunar, self._intercalation, self._mmdd)
+        anniv = Anniversary(
+            self._date, bool(self._lunar), bool(self._intercalation), self._mmdd
+        )
         self._state, self._attribute = build_state(anniv, self._type, today)
 
     @callback

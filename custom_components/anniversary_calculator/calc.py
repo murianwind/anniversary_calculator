@@ -1,7 +1,8 @@
 """기념일 날짜 계산.
 
-Home Assistant에 의존하지 않는 순수 계산만 둔다. 센서는 오늘 날짜와 기념일
-정보를 넘겨 결과만 받아 쓴다.
+Home Assistant API를 쓰지 않는 순수 계산만 둔다. 센서는 오늘 날짜와 기념일
+정보를 넘겨 결과만 받아 쓴다. (패키지 __init__.py가 homeassistant를
+임포트하므로, 이 모듈을 임포트하는 테스트 환경에는 HA가 설치돼 있어야 한다.)
 """
 from __future__ import annotations
 
