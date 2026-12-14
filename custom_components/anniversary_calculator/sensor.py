@@ -3,7 +3,6 @@ Anniversary sensor supporting the lunar calendar.
 https://github.com/Murianwind/anniversary_calculator
 """
 
-from datetime import timedelta, date
 import logging
 
 from homeassistant.components.sensor import SensorEntity
@@ -15,8 +14,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import slugify
 import homeassistant.util.dt as dt_util
 
-from korean_lunar_calendar import KoreanLunarCalendar
-
+from .calc import Anniversary, build_state
 from .const import (
     DOMAIN,
     CONF_UID,
@@ -25,7 +23,6 @@ from .const import (
     CONF_TYPE,
     CONF_LUNAR,
     CONF_INTERCAL,
-    INTERCALATION,
     MODEL,
     MANUFACT,
     ATTRIBUTION,
@@ -59,14 +56,6 @@ async def async_setup_entry(
     sensor = AnniversarySensor(entry, date_str, is_mmdd)
 
     async_add_entities([sensor])
-
-
-def _next_year_date(anniv: date, base_year: int) -> date:
-    """2월 29일처럼 해당 연도에 없는 날짜를 안전하게 다음 해로 올림."""
-    # 윤년이 아닌 해에 2월 29일이 없으므로 28일로 내림
-    if anniv.month == 2 and anniv.day == 29:
-        return date(base_year + 1, 2, 28)
-    return date(base_year + 1, anniv.month, anniv.day)
 
 
 class AnniversarySensor(RestoreEntity, SensorEntity):
@@ -144,137 +133,17 @@ class AnniversarySensor(RestoreEntity, SensorEntity):
     def extra_state_attributes(self):
         return self._attribute
 
-    def solar_to_lunar(self, solar_date: date) -> str:
-        calendar = KoreanLunarCalendar()
-        calendar.setSolarDate(solar_date.year, solar_date.month, solar_date.day)
-        return calendar.LunarIsoFormat().replace(' Intercalation', INTERCALATION)
-
-    def lunar_to_solar(self, today: date, this_year: bool) -> date | None:
-        lunar_date = self._date
-        if lunar_date is None: return None
-        calendar = KoreanLunarCalendar()
-        if this_year or self._mmdd:
-            calendar.setLunarDate(today.year, lunar_date.month, lunar_date.day, self._intercalation)
-            if calendar.SolarIsoFormat() == '0000-00-00':
-                # 해당 연도에 존재하지 않는 음력 날짜 → 하루 앞당겨 보정
-                calib = lunar_date - timedelta(1)
-                calendar.setLunarDate(today.year, calib.month, calib.day, self._intercalation)
-                _LOGGER.warning("Non-existent date correction: %s -> %s", lunar_date, calendar.SolarIsoFormat())
-        else:
-            calendar.setLunarDate(lunar_date.year, lunar_date.month, lunar_date.day, self._intercalation)
-        return dt_util.parse_date(calendar.SolarIsoFormat())
-
-    def lunar_to_solar_early_day(self, today: date) -> date | None:
-        """전년도 기준 음력→양력 변환 (d_day 계산용)."""
-        lunar_date = self._date
-        if lunar_date is None: return None
-        calendar = KoreanLunarCalendar()
-        calendar.setLunarDate(today.year - 1, lunar_date.month, lunar_date.day, self._intercalation)
-        if calendar.SolarIsoFormat() == '0000-00-00':
-            calib = lunar_date - timedelta(1)
-            calendar.setLunarDate(today.year - 1, calib.month, calib.day, self._intercalation)
-            _LOGGER.warning("Non-existent date correction: %s -> %s", lunar_date, calendar.SolarIsoFormat())
-        return dt_util.parse_date(calendar.SolarIsoFormat())
-
-    def lunar_gapja(self, lunar_date_str: str) -> str:
-        """음력 날짜 문자열을 갑자(GapJa) 형식으로 변환."""
-        intercalation = INTERCALATION in lunar_date_str
-        date_part = lunar_date_str.replace(INTERCALATION, '')
-        
-        lunar = dt_util.parse_date(date_part)
-        if not lunar:
-            return "-"
-            
-        calendar = KoreanLunarCalendar()
-        calendar.setLunarDate(lunar.year, lunar.month, lunar.day, intercalation)
-        return calendar.getGapJaString()
-
-    def is_past(self, today: date) -> bool:
-        if self._lunar:
-            anniv = self.lunar_to_solar(today, True)
-            if anniv is None: return False
-        else:
-            anniv = date(today.year, self._date.month, self._date.day)
-        return (anniv - today).days < 0
-
-    def past_days(self, today: date) -> int:
-        anniv = self._date if not self._lunar else self.lunar_to_solar(today, False)
-        if anniv is None: return 0
-        return (today - anniv).days + 1
-
-    def korean_age(self, today: date, upcoming_date_str: str) -> int:
-        upcoming_date = dt_util.parse_date(upcoming_date_str)
-        if upcoming_date is None: return 0
-        passed_this_year = 1 if upcoming_date.year > today.year else 0
-        return today.year - self._date.year + passed_this_year
-
-    def upcoming_count(self, today: date) -> int:
-        anniv = self._date if not self._lunar else self.lunar_to_solar(today, False)
-        if anniv is None: return 0
-        offset = 1 if self.is_past(today) else 0
-        return today.year - anniv.year + offset
-
-    def d_day(self, today: date) -> list:
-        anniv = self._date
-        if anniv is None: return [0, "0000-00-00"]
-
-        if self._lunar:
-            # 전년도 음력 기준 양력일이 아직 지나지 않았으면 그쪽이 더 가까운 기념일
-            anniv_early = self.lunar_to_solar_early_day(today)
-            if anniv_early and (anniv_early - today).days >= 0:
-                return [(anniv_early - today).days, anniv_early.strftime('%Y-%m-%d')]
-
-        if self.is_past(today):
-            if self._lunar:
-                ref = date(today.year + 1, today.month, today.day)
-                anniv = self.lunar_to_solar(ref, True)
-            else:
-                anniv = _next_year_date(anniv, today.year)
-        else:
-            if self._lunar:
-                anniv = self.lunar_to_solar(today, True)
-            else:
-                anniv = date(today.year, anniv.month, anniv.day)
-
-        if anniv is None: return [0, "0000-00-00"]
-        delta = anniv - today
-        return [delta.days, anniv.strftime('%Y-%m-%d')]
-
     def _update_internal_state(self, time_date) -> None:
-        today = dt_util.as_local(dt_util.utcnow()).date()
-
         if self._date is None:
             self._state = None
             self._attribute = {}
             return
 
-        dday = self.d_day(today)
-        self._state = dday[0]
-
-        solar_date = self._date
-        if self._lunar:
-            solar_date = self.lunar_to_solar(today, False) or self._date
-            lunar_date = self._date.strftime('%Y-%m-%d')
-            if self._intercalation:
-                lunar_date += INTERCALATION
-        else:
-            lunar_date = self.solar_to_lunar(self._date)
-
-        self._attribute = {
-            'type': self._type,
-            'solar_date': solar_date.strftime('%Y-%m-%d'),
-            'lunar_date': lunar_date,
-            'lunar_date_gapja': self.lunar_gapja(lunar_date),
-            'past_days': '-' if self._mmdd else self.past_days(today),
-            'upcoming_count': '-' if self._mmdd else self.upcoming_count(today),
-            'upcoming_date': dday[1],
-            'korean_age': (
-                '-' if self._mmdd or self._type != 'birth'
-                else self.korean_age(today, dday[1])
-            ),
-            'is_lunar': self._lunar,
-            'is_mmdd': self._mmdd,
-        }
+        today = dt_util.as_local(dt_util.utcnow()).date()
+        anniv = Anniversary(
+            self._date, bool(self._lunar), bool(self._intercalation), self._mmdd
+        )
+        self._state, self._attribute = build_state(anniv, self._type, today)
 
     @callback
     def point_in_time_listener(self, _time_date) -> None:

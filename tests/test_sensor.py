@@ -1,0 +1,109 @@
+"""HA에 등록한 기념일 센서의 동작 명세."""
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.anniversary_calculator.const import (
+    CONF_DATE,
+    CONF_INTERCAL,
+    CONF_LUNAR,
+    CONF_NAME,
+    CONF_TYPE,
+    CONF_UID,
+    DOMAIN,
+)
+
+KST = ZoneInfo("Asia/Seoul")
+
+
+def make_entry(date_str: str, *, lunar=False, intercal=False, anniv_type="birth", uid="mom"):
+    return MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        unique_id=uid,
+        title="엄마 생일",
+        data={
+            CONF_NAME: "엄마 생일",
+            CONF_UID: uid,
+            CONF_DATE: date_str,
+            CONF_TYPE: anniv_type,
+            CONF_LUNAR: lunar,
+            CONF_INTERCAL: intercal,
+        },
+    )
+
+
+@pytest.fixture
+async def kst_today(hass, freezer):
+    """오늘을 한국 시간 2026-12-15 오전으로 고정한다."""
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2026, 12, 15, 9, 0, tzinfo=KST))
+
+
+async def setup_entry(hass, entry):
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_양력_생일을_등록하면_D_Day와_속성을_보여준다(hass, kst_today):
+    # Given 1990-03-10 양력 생일
+    entry = make_entry("1990-03-10")
+    # When 통합을 설정하면
+    await setup_entry(hass, entry)
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.state == "85"
+    assert state.attributes["upcoming_date"] == "2027-03-10"
+    assert state.attributes["korean_age"] == 37
+
+
+async def test_음력_기념일을_등록하면_음력_기준_D_Day를_보여준다(hass, kst_today):
+    # Given 음력 1990-01-01
+    entry = make_entry("1990-01-01", lunar=True)
+    # When
+    await setup_entry(hass, entry)
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.state == "54"
+    assert state.attributes["solar_date"] == "1990-01-27"
+
+
+async def test_MM_DD로_등록하면_올해_연도로_해석한다(hass, kst_today):
+    # Given 연도 없는 12-25
+    entry = make_entry("12-25", anniv_type="anniversary")
+    # When
+    await setup_entry(hass, entry)
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.state == "10"
+    assert state.attributes["is_mmdd"] is True
+
+
+async def test_자정이_지나면_D_Day가_하루_줄어든다(hass, kst_today, freezer):
+    # Given 85일 남은 생일
+    await setup_entry(hass, make_entry("1990-03-10"))
+    # When 다음 날 자정 직후
+    next_midnight = datetime(2026, 12, 16, 0, 0, 1, tzinfo=KST)
+    freezer.move_to(next_midnight)
+    async_fire_time_changed(hass, next_midnight)
+    await hass.async_block_till_done()
+    # Then
+    assert hass.states.get("sensor.mom").state == "84"
+
+
+async def test_음력_여부가_없는_항목은_양력으로_본다(hass, kst_today):
+    # Given 음력·윤달 값이 저장되지 않은 항목
+    data = dict(make_entry("1990-03-10").data)
+    del data[CONF_LUNAR]
+    del data[CONF_INTERCAL]
+    entry = MockConfigEntry(domain=DOMAIN, version=2, unique_id="mom", data=data)
+    # When
+    await setup_entry(hass, entry)
+    # Then
+    assert hass.states.get("sensor.mom").attributes["is_lunar"] is False
