@@ -188,3 +188,14 @@ async def test_이미_저장된_없는_날짜는_상태를_비운다(hass, kst_t
     await setup_entry(hass, entry)
     # Then
     assert hass.states.get("sensor.mom").state == "unknown"
+
+
+async def test_이미_저장된_그_해에_없는_윤달은_평달로_계산한다(hass, kst_today):
+    # Given 검증이 없던 때 저장된 음력 1990년 윤2월 1일(1990년에는 윤2월이 없다)
+    entry = make_entry("1990-02-01", lunar=True, intercal=True)
+    # When
+    await setup_entry(hass, entry)
+    # Then 비지 않고 평2월 1일로 계산(2027년 음력 2/1 = 양력 2027-03-08)
+    state = hass.states.get("sensor.mom")
+    assert state.state == "83"
+    assert state.attributes["upcoming_date"] == "2027-03-08"

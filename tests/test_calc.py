@@ -387,10 +387,13 @@ def test_실제로_있는_날짜는_연월일과_MM_DD_여부로_읽는다(value
         ("1990-02-01", True, True),
         ("13-01", True, False),
         ("01-31", True, False),
+        ("2024-03-10\n", False, False),
+        ("２０２４-03-10", False, False),
     ],
     ids=[
         "없는_월일", "양력_2월30일", "양력_MM-DD_2월30일", "형식_오류",
         "그_해_음력에_없는_30일", "그_해에_없는_윤달", "음력_13월", "음력_31일",
+        "끝_개행", "전각_숫자",
     ],
 )
 def test_실제로_없는_날짜는_받지_않는다(value, lunar, intercal):
@@ -419,3 +422,21 @@ def test_평년에_MM_DD로_등록한_양력_2월_29일은_올해_2월_28일로_
     assert state == 75
     assert attrs["solar_date"] == "2026-02-28"
     assert attrs["upcoming_date"] == "2027-02-28"
+
+
+def test_이미_저장된_그_해에_없는_윤달은_윤달_검사_없이_읽는다():
+    # Given 검증이 없던 때 저장된 음력 1990년 윤2월 1일(1990년에는 윤2월이 없다)
+    # When 센서가 읽을 때처럼 윤달 검사를 끄면
+    result = parse_anniversary_date("1990-02-01", True, True, check_leap=False)
+    # Then 평달로 계산할 수 있게 읽는다
+    assert result == (YMD(1990, 2, 1), False)
+
+
+def test_올해_없는_음력_MM_DD_30일의_갑자는_대시다():
+    # Given 음력 MM-DD 02-30을 2026년(음력 2월이 29일까지)에 등록
+    anniv = Anniversary(YMD(2026, 2, 30), lunar=True, mmdd=True)
+    # When
+    _, attrs = build_state(anniv, "anniversary", TODAY)
+    # Then 올해 없는 날짜라 갑자는 없고, 다가올 날짜는 29일로 보정해 계산한다
+    assert attrs["lunar_date_gapja"] == "-"
+    assert attrs["upcoming_date"] == "2027-04-06"
