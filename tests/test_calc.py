@@ -6,8 +6,6 @@ HA API를 쓰지 않는 순수 계산만 다룬다. (패키지 임포트 때문�
 from datetime import date
 import logging
 
-import pytest
-
 from custom_components.anniversary_calculator.calc import (
     Anniversary,
     build_state,
@@ -260,13 +258,31 @@ def test_양력_2월_29일_생일의_속성을_평년에도_만든다():
     assert attrs["korean_age"] == 27
 
 
-# --- 알려진 버그 (해당 이슈 PR에서 xfail을 뗀다) -----------------------------
+# --- 오늘이 2월 29일 (#2) ---------------------------------------------------
 
-@pytest.mark.xfail(raises=ValueError, strict=True, reason="#2 오늘이 2월 29일일 때 다음 해 계산")
-def test_오늘이_2월_29일이어도_지난_음력_기념일의_다음_날짜를_준다():
-    # Given 음력 1/1(2028년은 양력 1/26), 오늘 2028-02-29
+def test_오늘이_2월_29일이어도_지난_음력_기념일의_다음_해_날짜를_준다():
+    # Given 음력 1/1(2028년은 한국 시간 기준 양력 1/27로 지남. 중국 설날은 1/26), 오늘 2028-02-29
     anniv = Anniversary(date(1990, 1, 1), lunar=True)
-    # When
-    days, upcoming = d_day(anniv, date(2028, 2, 29))
-    # Then 다음 해 음력 1/1로 간다
-    assert upcoming.startswith("2029-")
+    # When / Then 음력 2029-01-01 = 양력 2029-02-13
+    assert d_day(anniv, date(2028, 2, 29)) == (350, "2029-02-13")
+
+
+def test_오늘이_2월_29일이고_음력_기념일이_남았으면_올해_날짜를_준다():
+    # Given 음력 3/5(2028년은 양력 3/30), 오늘 2028-02-29
+    anniv = Anniversary(date(1990, 3, 5), lunar=True)
+    # When / Then
+    assert d_day(anniv, date(2028, 2, 29)) == (30, "2028-03-30")
+
+
+def test_오늘이_2월_29일이어도_윤달_기념일은_다음_해_날짜를_준다():
+    # Given 음력 2023년 윤2월 1일, 오늘 2028-02-29. 2028·2029년에는 윤2월이 없어 평2월로 계산
+    anniv = Anniversary(date(2023, 2, 1), lunar=True, intercalation=True)
+    # When / Then 음력 2029-02-01 = 양력 2029-03-15
+    assert d_day(anniv, date(2028, 2, 29)) == (380, "2029-03-15")
+
+
+def test_오늘이_2월_29일이어도_없는_음력_30일은_보정한_날짜를_준다():
+    # Given 음력 6/30, 오늘 2028-02-29. 2028년 음력 6월은 29일까지
+    anniv = Anniversary(date(1990, 6, 30), lunar=True)
+    # When / Then 음력 2028-06-29 = 양력 2028-08-19
+    assert d_day(anniv, date(2028, 2, 29)) == (172, "2028-08-19")
