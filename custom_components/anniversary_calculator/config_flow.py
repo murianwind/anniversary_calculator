@@ -7,6 +7,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .helpers import get_entry_config
 from .calc import parse_anniversary_date
 from .const import (
     DOMAIN,
@@ -114,9 +115,14 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
             if not _is_valid_date(user_input):
                 errors[CONF_DATE] = "invalid_date"
             else:
+                # 제목과 옵션을 한 번에 고쳐 업데이트 리스너(다시 불러오기)가 한 번만 돌게 한다.
+                # 아래 async_create_entry가 저장할 옵션은 이미 같은 값이라 리스너를 다시 부르지 않는다.
+                self.hass.config_entries.async_update_entry(
+                    self.config_entry, title=user_input[CONF_NAME], options=user_input
+                )
                 return self.async_create_entry(title="", data=user_input)
 
-        data = user_input if user_input is not None else self.config_entry.data
+        data = user_input if user_input is not None else get_entry_config(self.config_entry)
 
         schema = vol.Schema(
             {
