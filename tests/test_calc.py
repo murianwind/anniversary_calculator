@@ -6,8 +6,6 @@ HA API를 쓰지 않는 순수 계산만 다룬다. (패키지 임포트 때문�
 from datetime import date
 import logging
 
-import pytest
-
 from custom_components.anniversary_calculator.calc import (
     Anniversary,
     build_state,

@@ -138,8 +138,7 @@ def d_day(anniv: Anniversary, today: date) -> tuple[int, str]:
 
     if is_past(anniv, today):
         if anniv.lunar:
-            ref = date(today.year + 1, today.month, today.day)
-            upcoming = _lunar_in_year(anniv, ref.year)
+            upcoming = _lunar_in_year(anniv, today.year + 1)
         else:
             upcoming = _solar_in_year(anniv.date, today.year + 1)
     else:
