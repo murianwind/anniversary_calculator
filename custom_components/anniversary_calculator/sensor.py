@@ -47,7 +47,10 @@ async def async_setup_entry(
 
     anniv_date: YMD | None = None
     is_mmdd = False
-    parsed = parse_anniversary_date(date_str, bool(is_lunar), bool(is_intercalation))
+    # 검증 전에 저장된 "그 해에 없는 윤달" 항목도 평달로 계산되도록 윤달 검사는 끈다.
+    parsed = parse_anniversary_date(
+        date_str, bool(is_lunar), bool(is_intercalation), check_leap=False
+    )
     if parsed is None:
         _LOGGER.error("Invalid anniversary date: %s", date_str)
     else:

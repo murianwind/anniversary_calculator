@@ -19,8 +19,8 @@ from .const import INTERCALATION
 
 _LOGGER = logging.getLogger(__name__)
 
-_FULL_PATTERN = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
-_MMDD_PATTERN = re.compile(r"^(\d{2})-(\d{2})$")
+_FULL_PATTERN = re.compile(r"(\d{4})-(\d{2})-(\d{2})", re.ASCII)
+_MMDD_PATTERN = re.compile(r"(\d{2})-(\d{2})", re.ASCII)
 # 연도 없는 MM-DD를 검사할 때 붙이는 해. 윤년이라 02-29도 받는다.
 MMDD_CHECK_YEAR = 2000
 
@@ -51,24 +51,26 @@ class Anniversary:
 
 
 def parse_anniversary_date(
-    value: str, lunar: bool, intercalation: bool
+    value: str, lunar: bool, intercalation: bool, *, check_leap: bool = True
 ) -> tuple[YMD, bool] | None:
     """입력한 날짜를 (연월일, MM-DD 여부)로 읽는다. 실제로 없는 날짜면 None.
 
     양력은 달력에 있는 날짜여야 하고, MM-DD는 윤년(MMDD_CHECK_YEAR)으로 검사해
     02-29를 받는다. 음력은 그 해 음력 달력에 있는 날짜여야 하고, 윤달이면 그 해에
-    그 윤달이 있어야 한다. 연도 없는 음력 MM-DD는 1~12월, 1~30일이면 받는다.
-    MM-DD의 연도는 MMDD_CHECK_YEAR로 돌려준다.
+    그 윤달이 있어야 한다(check_leap=False면 윤달 검사를 건너뛰어 평달로 계산되게
+    둔다. 검증 전에 저장된 항목을 센서가 읽을 때 쓴다). 연도 없는 음력 MM-DD는
+    1~12월, 1~30일이면 받는다. 연도가 없어 윤달 여부는 검사하지 않고, 윤달이 없는
+    해에는 평달로 계산한다. MM-DD의 연도는 MMDD_CHECK_YEAR로 돌려준다.
     """
-    if match := _FULL_PATTERN.match(value):
+    if match := _FULL_PATTERN.fullmatch(value):
         ymd, mmdd = YMD(*map(int, match.groups())), False
-    elif match := _MMDD_PATTERN.match(value):
+    elif match := _MMDD_PATTERN.fullmatch(value):
         ymd, mmdd = YMD(MMDD_CHECK_YEAR, *map(int, match.groups())), True
     else:
         return None
 
     if lunar:
-        valid = _is_lunar_date(ymd, intercalation, mmdd)
+        valid = _is_lunar_date(ymd, intercalation, mmdd, check_leap)
     else:
         valid = _is_solar_date(ymd)
     return (ymd, mmdd) if valid else None
@@ -82,14 +84,16 @@ def _is_solar_date(ymd: YMD) -> bool:
     return True
 
 
-def _is_lunar_date(ymd: YMD, intercalation: bool, mmdd: bool) -> bool:
+def _is_lunar_date(ymd: YMD, intercalation: bool, mmdd: bool, check_leap: bool) -> bool:
     if mmdd:
         return 1 <= ymd.month <= 12 and 1 <= ymd.day <= 30
     solar = _lunar_to_solar(*ymd, intercalation)
     if solar is None:
         return False
     # 라이브러리는 그 해에 없는 윤달을 평달로 바꿔 주므로, 평달과 같으면 그 윤달은 없다.
-    return not intercalation or solar != _lunar_to_solar(*ymd, False)
+    if not (intercalation and check_leap):
+        return True
+    return solar != _lunar_to_solar(*ymd, False)
 
 
 def _parse_iso(value: str) -> date | None:
@@ -172,7 +176,7 @@ def lunar_gapja(lunar_date_str: str) -> str:
     """음력 날짜 문자열을 갑자 형식으로. 해석할 수 없으면 '-'."""
     intercalation = INTERCALATION in lunar_date_str
     # 음력 2월 30일처럼 양력 date로 읽을 수 없는 날짜도 있으므로 숫자만 뽑는다.
-    match = _FULL_PATTERN.match(lunar_date_str.replace(INTERCALATION, ""))
+    match = _FULL_PATTERN.fullmatch(lunar_date_str.replace(INTERCALATION, ""))
     if not match:
         return "-"
     calendar = KoreanLunarCalendar()
