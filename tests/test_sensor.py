@@ -210,3 +210,66 @@ async def test_이미_저장된_그_해에_없는_윤달은_평달로_계산한�
     state = hass.states.get("sensor.mom")
     assert state.state == "83"
     assert state.attributes["upcoming_date"] == "2027-03-08"
+
+
+async def change_options(hass, entry, **changes):
+    """옵션 화면에서 값을 바꿔 저장한다."""
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    options = {k: v for k, v in entry.data.items() if k != CONF_UID}
+    options.update(changes)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], options)
+    await hass.async_block_till_done()
+    return result
+
+
+async def test_옵션에서_날짜를_바꾸면_센서가_새_날짜로_계산한다(hass, kst_today):
+    # Given 85일 남은 1990-03-10 생일
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    # When 옵션에서 1990-12-25로 바꾸면
+    await change_options(hass, entry, **{CONF_DATE: "1990-12-25"})
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.state == "10"
+    assert state.attributes["upcoming_date"] == "2026-12-25"
+
+
+async def test_옵션을_바꾸면_항목을_한_번만_다시_불러온다(hass, kst_today, monkeypatch):
+    # Given 등록된 생일과 다시 불러오기 횟수 기록
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    reloads = []
+    original_reload = hass.config_entries.async_reload
+
+    async def counting_reload(entry_id):
+        reloads.append(entry_id)
+        return await original_reload(entry_id)
+
+    monkeypatch.setattr(hass.config_entries, "async_reload", counting_reload)
+    # When 옵션에서 날짜를 바꾸면
+    await change_options(hass, entry, **{CONF_DATE: "1990-12-25"})
+    # Then
+    assert reloads == [entry.entry_id]
+
+
+async def test_옵션을_바꿔도_처음_등록한_값은_그대로_둔다(hass, kst_today):
+    # Given 1990-03-10으로 등록한 생일
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    # When 옵션에서 1990-12-25로 바꾸면
+    await change_options(hass, entry, **{CONF_DATE: "1990-12-25"})
+    # Then 바뀐 값은 옵션에만 있다
+    assert entry.data[CONF_DATE] == "1990-03-10"
+    assert entry.options[CONF_DATE] == "1990-12-25"
+
+
+async def test_옵션_화면을_다시_열면_바꾼_값을_보여준다(hass, kst_today):
+    # Given 옵션에서 1990-12-25로 바꾼 생일
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    await change_options(hass, entry, **{CONF_DATE: "1990-12-25"})
+    # When 옵션 화면을 다시 열면
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    # Then 날짜 기본값이 바꾼 값이다
+    defaults = {str(key): key.default() for key in result["data_schema"].schema}
+    assert defaults[CONF_DATE] == "1990-12-25"
