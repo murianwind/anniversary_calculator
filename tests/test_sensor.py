@@ -170,6 +170,17 @@ async def test_평년에도_MM_DD_02_29로_등록한_기념일을_보여준다(h
     assert state.attributes["upcoming_date"] == "2027-02-28"
 
 
+async def test_음력_MM_DD로_등록하면_올해_연도로_해석한다(hass, kst_today):
+    # Given 연도 없는 음력 02-30, 오늘 2026-12-15
+    entry = make_entry("02-30", lunar=True, anniv_type="anniversary")
+    # When
+    await setup_entry(hass, entry)
+    # Then 다음 음력 2월 30일(양력 2027-04-06)까지 112일
+    state = hass.states.get("sensor.mom")
+    assert state.state == "112"
+    assert state.attributes["upcoming_date"] == "2027-04-06"
+
+
 async def test_음력_2월_30일로_등록한_기념일을_보여준다(hass, kst_today):
     # Given 음력 1990-02-30
     entry = make_entry("1990-02-30", lunar=True)
