@@ -302,3 +302,32 @@ async def test_옵션에_없는_날짜를_넣으면_다시_불러오지_않는�
     assert result["errors"] == {CONF_DATE: "invalid_date"}
     assert reloads == []
     assert hass.states.get("sensor.mom").state == "85"
+
+
+async def test_옵션에서_이름을_바꾸면_항목_제목도_바뀐다(hass, kst_today):
+    # Given "엄마 생일"로 등록한 항목
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    # When 옵션에서 이름을 "어머니 생신"으로 바꾸면
+    await change_options(hass, entry, **{CONF_NAME: "어머니 생신"})
+    # Then
+    assert entry.title == "어머니 생신"
+
+
+async def test_옵션에서_이름과_날짜를_함께_바꿔도_한_번만_다시_불러온다(hass, kst_today, monkeypatch):
+    # Given 등록된 생일과 다시 불러오기 횟수 기록
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    reloads = []
+    original_reload = hass.config_entries.async_reload
+
+    async def counting_reload(entry_id):
+        reloads.append(entry_id)
+        return await original_reload(entry_id)
+
+    monkeypatch.setattr(hass.config_entries, "async_reload", counting_reload)
+    # When 옵션에서 이름과 날짜를 함께 바꾸면
+    await change_options(hass, entry, **{CONF_NAME: "어머니 생신", CONF_DATE: "1990-12-25"})
+    # Then
+    assert reloads == [entry.entry_id]
+    assert hass.states.get("sensor.mom").state == "10"
