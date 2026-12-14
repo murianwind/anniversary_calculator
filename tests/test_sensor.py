@@ -246,10 +246,11 @@ async def test_옵션을_바꾸면_항목을_한_번만_다시_불러온다(hass
         return await original_reload(entry_id)
 
     monkeypatch.setattr(hass.config_entries, "async_reload", counting_reload)
-    # When 옵션에서 날짜를 바꾸면
+    # When 옵션에서 이름은 그대로 두고 날짜만 바꾸면
     await change_options(hass, entry, **{CONF_DATE: "1990-12-25"})
-    # Then
+    # Then 제목은 그대로이고 한 번만 다시 불러온다
     assert reloads == [entry.entry_id]
+    assert entry.title == "엄마 생일"
 
 
 async def test_옵션을_바꿔도_처음_등록한_값은_그대로_둔다(hass, kst_today):
@@ -331,3 +332,19 @@ async def test_옵션에서_이름과_날짜를_함께_바꿔도_한_번만_다�
     # Then
     assert reloads == [entry.entry_id]
     assert hass.states.get("sensor.mom").state == "10"
+
+
+async def test_옵션을_바꾼_항목은_다시_시작해도_옵션_값으로_계산한다(hass, kst_today):
+    # Given 옵션에서 1990-12-25로 바꾼 생일
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    await change_options(hass, entry, **{CONF_DATE: "1990-12-25"})
+    # When 항목을 내렸다가 다시 올리면(재시작)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.state == "10"
+    assert state.attributes["upcoming_date"] == "2026-12-25"
