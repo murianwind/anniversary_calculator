@@ -13,7 +13,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import slugify
 import homeassistant.util.dt as dt_util
 
-from .calc import Anniversary, build_state
+from .calc import Anniversary, YMD, build_state, parse_anniversary_date
 from .const import (
     DOMAIN,
     CONF_UID,
@@ -38,21 +38,25 @@ async def async_setup_entry(
     """통합 구성요소의 sensor 플랫폼 Entry 설정"""
     _LOGGER.debug(entry.data)
 
-    date_str: str = entry.data.get(CONF_DATE)
+    date_str: str = entry.data.get(CONF_DATE, "")
     is_lunar: bool = entry.data.get(CONF_LUNAR)
     is_intercalation: bool = entry.data.get(CONF_INTERCAL)
     anniv_type: str = entry.data.get(CONF_TYPE)
     name: str = entry.data.get(CONF_NAME)
     unique_id: str = entry.data.get(CONF_UID)
 
+    anniv_date: YMD | None = None
     is_mmdd = False
-    if dt_util.parse_date(date_str) is None:
-        year_added = f"{dt_util.as_local(dt_util.utcnow()).date().year}-{date_str}"
-        if dt_util.parse_date(year_added) is not None:
-            date_str = year_added
-            is_mmdd = True
+    parsed = parse_anniversary_date(date_str, bool(is_lunar), bool(is_intercalation))
+    if parsed is None:
+        _LOGGER.error("Invalid anniversary date: %s", date_str)
+    else:
+        anniv_date, is_mmdd = parsed
+        if is_mmdd:
+            this_year = dt_util.as_local(dt_util.utcnow()).date().year
+            anniv_date = anniv_date._replace(year=this_year)
 
-    sensor = AnniversarySensor(entry, date_str, is_mmdd)
+    sensor = AnniversarySensor(entry, anniv_date, is_mmdd)
 
     async_add_entities([sensor])
 
@@ -60,11 +64,10 @@ async def async_setup_entry(
 class AnniversarySensor(SensorEntity):
     """Implementation of an Anniversary sensor."""
 
-    def __init__(self, entry: ConfigEntry, date_str: str, is_mmdd: bool):
+    def __init__(self, entry: ConfigEntry, anniv_date: YMD | None, is_mmdd: bool):
         """Initialize the sensor."""
         self._name = entry.data.get(CONF_NAME)
-        # dt_util.parse_date는 이미 date 객체를 반환함
-        self._date = dt_util.parse_date(date_str)
+        self._date = anniv_date
         self._lunar = entry.data.get(CONF_LUNAR)
         self._intercalation = entry.data.get(CONF_INTERCAL)
         self._type = entry.data.get(CONF_TYPE)

@@ -1,6 +1,5 @@
 """Config flow for Anniversary Calculator."""
 import logging
-import re
 
 import voluptuous as vol
 
@@ -8,6 +7,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .calc import parse_anniversary_date
 from .const import (
     DOMAIN,
     CONF_UID,
@@ -21,8 +21,17 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-DATE_PATTERN_FULL = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-DATE_PATTERN_MMDD = re.compile(r"^\d{2}-\d{2}$")
+
+def _is_valid_date(user_input: dict) -> bool:
+    """입력한 날짜가 실제로 있는 날짜인지. 등록과 옵션 화면이 같이 쓴다."""
+    return (
+        parse_anniversary_date(
+            user_input[CONF_DATE],
+            user_input.get(CONF_LUNAR, False),
+            user_input.get(CONF_INTERCAL, False),
+        )
+        is not None
+    )
 
 
 class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -52,10 +61,7 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            date_str: str = user_input[CONF_DATE]
-
-            # 날짜 포맷 검증
-            if not DATE_PATTERN_FULL.match(date_str) and not DATE_PATTERN_MMDD.match(date_str):
+            if not _is_valid_date(user_input):
                 errors[CONF_DATE] = "invalid_date"
             else:
                 name: str = user_input[CONF_NAME]
@@ -105,8 +111,7 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            date_str: str = user_input[CONF_DATE]
-            if not DATE_PATTERN_FULL.match(date_str) and not DATE_PATTERN_MMDD.match(date_str):
+            if not _is_valid_date(user_input):
                 errors[CONF_DATE] = "invalid_date"
             else:
                 return self.async_create_entry(title="", data=user_input)
