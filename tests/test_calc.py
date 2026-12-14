@@ -6,13 +6,17 @@ HA API를 쓰지 않는 순수 계산만 다룬다. (패키지 임포트 때문�
 from datetime import date
 import logging
 
+import pytest
+
 from custom_components.anniversary_calculator import calc
 from custom_components.anniversary_calculator.calc import (
     Anniversary,
+    YMD,
     build_state,
     d_day,
     is_past,
     lunar_gapja,
+    parse_anniversary_date,
     solar_to_lunar,
 )
 
@@ -347,3 +351,65 @@ def test_입력한_해의_음력을_바꿀_수_없으면_경과일과_횟수는_
     # Then 0일·0번째로 착각하지 않도록
     assert attrs["past_days"] == "-"
     assert attrs["upcoming_count"] == "-"
+
+
+# --- 입력 날짜 검증 (#4) -----------------------------------------------------
+
+@pytest.mark.parametrize(
+    ("value", "lunar", "intercal", "expected"),
+    [
+        ("1990-03-10", False, False, (YMD(1990, 3, 10), False)),
+        ("02-29", False, False, (YMD(2000, 2, 29), True)),
+        ("1990-02-30", True, False, (YMD(1990, 2, 30), False)),
+        ("1990-05-01", True, True, (YMD(1990, 5, 1), False)),
+        ("02-30", True, False, (YMD(2000, 2, 30), True)),
+    ],
+    ids=["양력", "양력_MM-DD_2월29일", "음력_2월30일", "음력_윤5월", "음력_MM-DD_30일"],
+)
+def test_실제로_있는_날짜는_연월일과_MM_DD_여부로_읽는다(value, lunar, intercal, expected):
+    # When / Then MM-DD의 연도는 검증에 쓴 윤년 2000
+    assert parse_anniversary_date(value, lunar, intercal) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "lunar", "intercal"),
+    [
+        ("2024-13-45", False, False),
+        ("1990-02-30", False, False),
+        ("02-30", False, False),
+        ("1990/03/10", False, False),
+        ("1987-02-30", True, False),
+        ("1990-02-01", True, True),
+        ("13-01", True, False),
+        ("01-31", True, False),
+    ],
+    ids=[
+        "없는_월일", "양력_2월30일", "양력_MM-DD_2월30일", "형식_오류",
+        "그_해_음력에_없는_30일", "그_해에_없는_윤달", "음력_13월", "음력_31일",
+    ],
+)
+def test_실제로_없는_날짜는_받지_않는다(value, lunar, intercal):
+    assert parse_anniversary_date(value, lunar, intercal) is None
+
+
+def test_음력_2월_30일_기념일도_계산한다():
+    # Given 음력 1990-02-30(양력 1990-03-26), 오늘 2026-12-15. 2026년 음력 2월은 29일까지
+    anniv = Anniversary(YMD(1990, 2, 30), lunar=True)
+    # When
+    state, attrs = build_state(anniv, "birth", TODAY)
+    # Then 다음은 2027년 음력 2/30 = 양력 2027-04-06
+    assert state == 112
+    assert attrs["upcoming_date"] == "2027-04-06"
+    assert attrs["solar_date"] == "1990-03-26"
+    assert attrs["lunar_date"] == "1990-02-30"
+
+
+def test_평년에_MM_DD로_등록한_양력_2월_29일은_올해_2월_28일로_표시한다():
+    # Given MM-DD 02-29를 2026년(평년)에 등록
+    anniv = Anniversary(YMD(2026, 2, 29), mmdd=True)
+    # When
+    state, attrs = build_state(anniv, "anniversary", TODAY)
+    # Then
+    assert state == 75
+    assert attrs["solar_date"] == "2026-02-28"
+    assert attrs["upcoming_date"] == "2027-02-28"
