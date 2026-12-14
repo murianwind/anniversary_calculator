@@ -7,7 +7,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from . import get_entry_config
+from .helpers import get_entry_config
 from .calc import parse_anniversary_date
 from .const import (
     DOMAIN,

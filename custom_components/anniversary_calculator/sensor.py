@@ -13,7 +13,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import slugify
 import homeassistant.util.dt as dt_util
 
-from . import get_entry_config
+from .helpers import get_entry_config
 from .calc import Anniversary, YMD, build_state, parse_anniversary_date
 from .const import (
     DOMAIN,
