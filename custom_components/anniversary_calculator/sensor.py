@@ -9,7 +9,6 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import slugify
 import homeassistant.util.dt as dt_util
@@ -58,7 +57,7 @@ async def async_setup_entry(
     async_add_entities([sensor])
 
 
-class AnniversarySensor(RestoreEntity, SensorEntity):
+class AnniversarySensor(SensorEntity):
     """Implementation of an Anniversary sensor."""
 
     def __init__(self, entry: ConfigEntry, date_str: str, is_mmdd: bool):
@@ -78,15 +77,11 @@ class AnniversarySensor(RestoreEntity, SensorEntity):
         self.manufacturer = MANUFACT
 
     async def async_added_to_hass(self) -> None:
-        """HA 재시작 시 직전 상태를 복원해 잠깐 unknown이 되는 현상 방지."""
+        """등록 직후 상태를 계산하고 자정 갱신을 건다."""
         await super().async_added_to_hass()
 
         # 초기 상태 업데이트
         self._update_internal_state(None)
-
-        last_state = await self.async_get_last_state()
-        if last_state is not None and self._state is None:
-            self._state = last_state.state
 
         # 자정마다 타이머 시작 (local time 기준 00:00:01)
         self.async_on_remove(

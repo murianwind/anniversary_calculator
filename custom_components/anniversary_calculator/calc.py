@@ -121,19 +121,19 @@ def is_past(anniv: Anniversary, today: date) -> bool:
     return (this_year - today).days < 0
 
 
-def past_days(anniv: Anniversary, today: date) -> int:
-    """기념일(첫날 포함)부터 오늘까지의 일수."""
+def past_days(anniv: Anniversary, today: date) -> int | None:
+    """기념일(첫날 포함)부터 오늘까지의 일수. 기념일을 양력으로 바꿀 수 없으면 None."""
     origin = _lunar_origin(anniv, today) if anniv.lunar else anniv.date
     if origin is None:
-        return 0
+        return None
     return (today - origin).days + 1
 
 
-def upcoming_count(anniv: Anniversary, today: date) -> int:
-    """다가올 기념일이 몇 번째인지."""
+def upcoming_count(anniv: Anniversary, today: date) -> int | None:
+    """다가올 기념일이 몇 번째인지. 기념일을 양력으로 바꿀 수 없으면 None."""
     origin = _lunar_origin(anniv, today) if anniv.lunar else anniv.date
     if origin is None:
-        return 0
+        return None
     offset = 1 if is_past(anniv, today) else 0
     return today.year - origin.year + offset
 
@@ -171,6 +171,10 @@ def d_day(anniv: Anniversary, today: date) -> tuple[int, str] | None:
     return (upcoming - today).days, upcoming.strftime("%Y-%m-%d")
 
 
+def _or_dash(value: int | None) -> int | str:
+    return "-" if value is None else value
+
+
 def build_state(
     anniv: Anniversary, anniv_type: str, today: date
 ) -> tuple[int | None, dict]:
@@ -192,8 +196,8 @@ def build_state(
         "solar_date": solar_date.strftime("%Y-%m-%d"),
         "lunar_date": lunar_date,
         "lunar_date_gapja": lunar_gapja(lunar_date),
-        "past_days": "-" if anniv.mmdd else past_days(anniv, today),
-        "upcoming_count": "-" if anniv.mmdd else upcoming_count(anniv, today),
+        "past_days": "-" if anniv.mmdd else _or_dash(past_days(anniv, today)),
+        "upcoming_count": "-" if anniv.mmdd else _or_dash(upcoming_count(anniv, today)),
         "upcoming_date": upcoming,
         "korean_age": (
             "-"
