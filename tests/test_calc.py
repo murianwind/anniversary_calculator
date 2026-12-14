@@ -260,13 +260,17 @@ def test_양력_2월_29일_생일의_속성을_평년에도_만든다():
     assert attrs["korean_age"] == 27
 
 
-# --- 알려진 버그 (해당 이슈 PR에서 xfail을 뗀다) -----------------------------
+# --- 오늘이 2월 29일 (#2) ---------------------------------------------------
 
-@pytest.mark.xfail(raises=ValueError, strict=True, reason="#2 오늘이 2월 29일일 때 다음 해 계산")
-def test_오늘이_2월_29일이어도_지난_음력_기념일의_다음_날짜를_준다():
-    # Given 음력 1/1(2028년은 양력 1/26), 오늘 2028-02-29
+def test_오늘이_2월_29일이어도_지난_음력_기념일의_다음_해_날짜를_준다():
+    # Given 음력 1/1(2028년은 양력 1/27로 지남), 오늘 2028-02-29
     anniv = Anniversary(date(1990, 1, 1), lunar=True)
-    # When
-    days, upcoming = d_day(anniv, date(2028, 2, 29))
-    # Then 다음 해 음력 1/1로 간다
-    assert upcoming.startswith("2029-")
+    # When / Then 음력 2029-01-01 = 양력 2029-02-13
+    assert d_day(anniv, date(2028, 2, 29)) == (350, "2029-02-13")
+
+
+def test_오늘이_2월_29일이고_음력_기념일이_남았으면_올해_날짜를_준다():
+    # Given 음력 3/5(2028년은 양력 3/30), 오늘 2028-02-29
+    anniv = Anniversary(date(1990, 3, 5), lunar=True)
+    # When / Then
+    assert d_day(anniv, date(2028, 2, 29)) == (30, "2028-03-30")

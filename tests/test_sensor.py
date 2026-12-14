@@ -118,3 +118,15 @@ async def test_평년에도_양력_2월_29일_기념일_센서가_만들어진�
     state = hass.states.get("sensor.mom")
     assert state.state == "75"
     assert state.attributes["upcoming_date"] == "2027-02-28"
+
+
+async def test_오늘이_2월_29일이어도_음력_기념일_센서가_갱신된다(hass, freezer):
+    # Given 오늘 2028-02-29, 음력 1/1 기념일
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2028, 2, 29, 9, 0, tzinfo=KST))
+    # When
+    await setup_entry(hass, make_entry("1990-01-01", lunar=True))
+    # Then 음력 2029-01-01 = 양력 2029-02-13
+    state = hass.states.get("sensor.mom")
+    assert state.state == "350"
+    assert state.attributes["upcoming_date"] == "2029-02-13"
