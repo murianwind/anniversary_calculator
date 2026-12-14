@@ -107,3 +107,14 @@ async def test_음력_여부가_없는_항목은_양력으로_본다(hass, kst_t
     await setup_entry(hass, entry)
     # Then
     assert hass.states.get("sensor.mom").attributes["is_lunar"] is False
+
+
+async def test_평년에도_양력_2월_29일_기념일_센서가_만들어진다(hass, kst_today):
+    # Given 2000-02-29 양력 생일, 오늘 2026-12-15(평년)
+    entry = make_entry("2000-02-29")
+    # When
+    await setup_entry(hass, entry)
+    # Then 2027-02-28까지 75일
+    state = hass.states.get("sensor.mom")
+    assert state.state == "75"
+    assert state.attributes["upcoming_date"] == "2027-02-28"
