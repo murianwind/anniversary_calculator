@@ -273,3 +273,32 @@ async def test_옵션_화면을_다시_열면_바꾼_값을_보여준다(hass, k
     # Then 날짜 기본값이 바꾼 값이다
     defaults = {str(key): key.default() for key in result["data_schema"].schema}
     assert defaults[CONF_DATE] == "1990-12-25"
+
+
+async def test_등록값에_음력이_켜져_있어도_옵션에서_끄면_양력으로_계산한다(hass, kst_today):
+    # Given 등록값(data)에 음력이 켜진 1990-03-10 (예전 방식으로 옵션이 data에 합쳐진 항목 포함)
+    entry = make_entry("1990-03-10", lunar=True)
+    await setup_entry(hass, entry)
+    # When 옵션에서 음력을 끄면
+    await change_options(hass, entry, **{CONF_LUNAR: False})
+    # Then data에는 음력이 남아 있어도 옵션 값을 따라 양력 1990-03-10 기준으로 85일
+    assert entry.data[CONF_LUNAR] is True
+    state = hass.states.get("sensor.mom")
+    assert state.state == "85"
+    assert state.attributes["upcoming_date"] == "2027-03-10"
+
+
+async def test_옵션에_없는_날짜를_넣으면_다시_불러오지_않는다(hass, kst_today, monkeypatch):
+    # Given 등록된 생일과 다시 불러오기 횟수 기록
+    entry = make_entry("1990-03-10")
+    await setup_entry(hass, entry)
+    reloads = []
+    monkeypatch.setattr(
+        hass.config_entries, "async_reload", lambda entry_id: reloads.append(entry_id)
+    )
+    # When 옵션에서 없는 날짜를 넣으면
+    result = await change_options(hass, entry, **{CONF_DATE: "2024-13-45"})
+    # Then 오류만 보이고 다시 불러오지 않는다
+    assert result["errors"] == {CONF_DATE: "invalid_date"}
+    assert reloads == []
+    assert hass.states.get("sensor.mom").state == "85"
