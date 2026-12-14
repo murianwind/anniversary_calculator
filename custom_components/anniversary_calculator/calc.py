@@ -10,12 +10,30 @@ from calendar import isleap
 from dataclasses import dataclass
 from datetime import date
 import logging
+import re
+from typing import NamedTuple
 
 from korean_lunar_calendar import KoreanLunarCalendar
 
 from .const import INTERCALATION
 
 _LOGGER = logging.getLogger(__name__)
+
+_FULL_PATTERN = re.compile(r"(\d{4})-(\d{2})-(\d{2})", re.ASCII)
+_MMDD_PATTERN = re.compile(r"(\d{2})-(\d{2})", re.ASCII)
+# 연도 없는 MM-DD를 검사할 때 붙이는 해. 윤년이라 02-29도 받는다.
+MMDD_CHECK_YEAR = 2000
+
+
+class YMD(NamedTuple):
+    """연·월·일. 음력 2월 30일처럼 양력 date로 담을 수 없는 날짜도 담는다."""
+
+    year: int
+    month: int
+    day: int
+
+    def isoformat(self) -> str:
+        return f"{self.year:04d}-{self.month:02d}-{self.day:02d}"
 
 
 @dataclass(frozen=True)
@@ -26,10 +44,56 @@ class Anniversary:
     mmdd: 연도 없이 입력해 올해 연도를 붙인 경우.
     """
 
-    date: date
+    date: YMD | date
     lunar: bool = False
     intercalation: bool = False
     mmdd: bool = False
+
+
+def parse_anniversary_date(
+    value: str, lunar: bool, intercalation: bool, *, check_leap: bool = True
+) -> tuple[YMD, bool] | None:
+    """입력한 날짜를 (연월일, MM-DD 여부)로 읽는다. 실제로 없는 날짜면 None.
+
+    양력은 달력에 있는 날짜여야 하고, MM-DD는 윤년(MMDD_CHECK_YEAR)으로 검사해
+    02-29를 받는다. 음력은 그 해 음력 달력에 있는 날짜여야 하고, 윤달이면 그 해에
+    그 윤달이 있어야 한다(check_leap=False면 윤달 검사를 건너뛰어 평달로 계산되게
+    둔다. 검증 전에 저장된 항목을 센서가 읽을 때 쓴다). 연도 없는 음력 MM-DD는
+    1~12월, 1~30일이면 받는다. 연도가 없어 윤달 여부는 검사하지 않고, 윤달이 없는
+    해에는 평달로 계산한다. MM-DD의 연도는 MMDD_CHECK_YEAR로 돌려준다.
+    """
+    if match := _FULL_PATTERN.fullmatch(value):
+        ymd, mmdd = YMD(*map(int, match.groups())), False
+    elif match := _MMDD_PATTERN.fullmatch(value):
+        ymd, mmdd = YMD(MMDD_CHECK_YEAR, *map(int, match.groups())), True
+    else:
+        return None
+
+    if lunar:
+        valid = _is_lunar_date(ymd, intercalation, mmdd, check_leap)
+    else:
+        valid = _is_solar_date(ymd)
+    return (ymd, mmdd) if valid else None
+
+
+def _is_solar_date(ymd: YMD) -> bool:
+    try:
+        date(*ymd)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_lunar_date(ymd: YMD, intercalation: bool, mmdd: bool, check_leap: bool) -> bool:
+    if mmdd:
+        return 1 <= ymd.month <= 12 and 1 <= ymd.day <= 30
+    solar = _lunar_to_solar(*ymd, intercalation)
+    if solar is None:
+        return False
+    # 라이브러리는 그 해에 없는 윤달을 평달로 바꿔 주므로, 평달과 같으면 그 윤달은 없다.
+    if not (intercalation and check_leap):
+        return True
+    return solar != _lunar_to_solar(*ymd, False)
 
 
 def _parse_iso(value: str) -> date | None:
@@ -39,7 +103,7 @@ def _parse_iso(value: str) -> date | None:
         return None
 
 
-def _solar_in_year(anniv: date, year: int) -> date:
+def _solar_in_year(anniv: YMD | date, year: int) -> date:
     """양력 기념일의 월·일을 year 해의 날짜로. 평년의 2월 29일은 2월 28일로 내린다."""
     if anniv.month == 2 and anniv.day == 29 and not isleap(year):
         return date(year, 2, 28)
@@ -81,11 +145,13 @@ def _lunar_in_year(anniv: Anniversary, year: int) -> date | None:
             continue
         if (cand_day, cand_leap) != candidates[0]:
             _LOGGER.warning(
-                "Non-existent date correction: %s -> %s", anniv.date, solar
+                "Non-existent date correction: %s -> %s", anniv.date.isoformat(), solar
             )
         return solar
 
-    _LOGGER.warning("Lunar date conversion failed: %s in %s", anniv.date, year)
+    _LOGGER.warning(
+        "Lunar date conversion failed: %s in %s", anniv.date.isoformat(), year
+    )
     return None
 
 
@@ -99,14 +165,23 @@ def _lunar_origin(anniv: Anniversary, today: date) -> date | None:
     )
 
 
+def _origin(anniv: Anniversary, today: date) -> date | None:
+    """기념일 첫날의 양력 날짜. 음력을 바꿀 수 없으면 None."""
+    if anniv.lunar:
+        return _lunar_origin(anniv, today)
+    return _solar_in_year(anniv.date, anniv.date.year)
+
+
 def lunar_gapja(lunar_date_str: str) -> str:
     """음력 날짜 문자열을 갑자 형식으로. 해석할 수 없으면 '-'."""
     intercalation = INTERCALATION in lunar_date_str
-    lunar = _parse_iso(lunar_date_str.replace(INTERCALATION, ""))
-    if not lunar:
+    # 음력 2월 30일처럼 양력 date로 읽을 수 없는 날짜도 있으므로 숫자만 뽑는다.
+    match = _FULL_PATTERN.fullmatch(lunar_date_str.replace(INTERCALATION, ""))
+    if not match:
         return "-"
     calendar = KoreanLunarCalendar()
-    calendar.setLunarDate(lunar.year, lunar.month, lunar.day, intercalation)
+    if not calendar.setLunarDate(*map(int, match.groups()), intercalation):
+        return "-"
     return calendar.getGapJaString()
 
 
@@ -123,7 +198,7 @@ def is_past(anniv: Anniversary, today: date) -> bool:
 
 def past_days(anniv: Anniversary, today: date) -> int | None:
     """기념일(첫날 포함)부터 오늘까지의 일수. 기념일을 양력으로 바꿀 수 없으면 None."""
-    origin = _lunar_origin(anniv, today) if anniv.lunar else anniv.date
+    origin = _origin(anniv, today)
     if origin is None:
         return None
     return (today - origin).days + 1
@@ -131,7 +206,7 @@ def past_days(anniv: Anniversary, today: date) -> int | None:
 
 def upcoming_count(anniv: Anniversary, today: date) -> int | None:
     """다가올 기념일이 몇 번째인지. 기념일을 양력으로 바꿀 수 없으면 None."""
-    origin = _lunar_origin(anniv, today) if anniv.lunar else anniv.date
+    origin = _origin(anniv, today)
     if origin is None:
         return None
     offset = 1 if is_past(anniv, today) else 0
@@ -184,16 +259,17 @@ def build_state(
 
     if anniv.lunar:
         solar_date = _lunar_origin(anniv, today) or anniv.date
-        lunar_date = anniv.date.strftime("%Y-%m-%d")
+        lunar_date = anniv.date.isoformat()
         if anniv.intercalation:
             lunar_date += INTERCALATION
     else:
-        solar_date = anniv.date
-        lunar_date = solar_to_lunar(anniv.date)
+        # MM-DD 02-29를 평년에 등록했으면 그 해 2월 28일
+        solar_date = _solar_in_year(anniv.date, anniv.date.year)
+        lunar_date = solar_to_lunar(solar_date)
 
     attributes = {
         "type": anniv_type,
-        "solar_date": solar_date.strftime("%Y-%m-%d"),
+        "solar_date": solar_date.isoformat(),
         "lunar_date": lunar_date,
         "lunar_date_gapja": lunar_gapja(lunar_date),
         "past_days": "-" if anniv.mmdd else _or_dash(past_days(anniv, today)),

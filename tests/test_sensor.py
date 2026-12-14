@@ -157,3 +157,56 @@ async def test_음력_변환에_실패하면_재시작해도_직전_상태로_�
     await setup_entry(hass, entry)
     # Then 오래된 값 5가 아니라 알 수 없음
     assert hass.states.get("sensor.mom").state == "unknown"
+
+
+async def test_평년에도_MM_DD_02_29로_등록한_기념일을_보여준다(hass, kst_today):
+    # Given 연도 없는 02-29, 오늘 2026-12-15(평년)
+    entry = make_entry("02-29", anniv_type="anniversary")
+    # When
+    await setup_entry(hass, entry)
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.state == "75"
+    assert state.attributes["upcoming_date"] == "2027-02-28"
+
+
+async def test_음력_MM_DD로_등록하면_올해_연도로_해석한다(hass, kst_today):
+    # Given 연도 없는 음력 02-30, 오늘 2026-12-15
+    entry = make_entry("02-30", lunar=True, anniv_type="anniversary")
+    # When
+    await setup_entry(hass, entry)
+    # Then 다음 음력 2월 30일(양력 2027-04-06)까지 112일
+    state = hass.states.get("sensor.mom")
+    assert state.state == "112"
+    assert state.attributes["upcoming_date"] == "2027-04-06"
+
+
+async def test_음력_2월_30일로_등록한_기념일을_보여준다(hass, kst_today):
+    # Given 음력 1990-02-30
+    entry = make_entry("1990-02-30", lunar=True)
+    # When
+    await setup_entry(hass, entry)
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.state == "112"
+    assert state.attributes["upcoming_date"] == "2027-04-06"
+
+
+async def test_이미_저장된_없는_날짜는_상태를_비운다(hass, kst_today):
+    # Given 검증이 없던 때 저장된 2024-13-45
+    entry = make_entry("2024-13-45")
+    # When
+    await setup_entry(hass, entry)
+    # Then
+    assert hass.states.get("sensor.mom").state == "unknown"
+
+
+async def test_이미_저장된_그_해에_없는_윤달은_평달로_계산한다(hass, kst_today):
+    # Given 검증이 없던 때 저장된 음력 1990년 윤2월 1일(1990년에는 윤2월이 없다)
+    entry = make_entry("1990-02-01", lunar=True, intercal=True)
+    # When
+    await setup_entry(hass, entry)
+    # Then 비지 않고 평2월 1일로 계산(2027년 음력 2/1 = 양력 2027-03-08)
+    state = hass.states.get("sensor.mom")
+    assert state.state == "83"
+    assert state.attributes["upcoming_date"] == "2027-03-08"
