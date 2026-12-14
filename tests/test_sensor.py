@@ -3,9 +3,11 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.core import State
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
+    mock_restore_cache,
 )
 
 from custom_components.anniversary_calculator.const import (
@@ -130,3 +132,28 @@ async def test_오늘이_2월_29일이어도_음력_기념일_센서가_갱신�
     state = hass.states.get("sensor.mom")
     assert state.state == "350"
     assert state.attributes["upcoming_date"] == "2029-02-13"
+
+
+async def test_음력_변환에_실패하면_센서_상태는_알_수_없음이다(hass, freezer):
+    # Given 음력 1990-01-01, 오늘 2050-06-01. 다음 설날(2051년)은 변환 범위 밖
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2050, 6, 1, 9, 0, tzinfo=KST))
+    entry = make_entry("1990-01-01", lunar=True)
+    # When
+    await setup_entry(hass, entry)
+    # Then D-Day 0(당일)이 아니라 알 수 없음
+    state = hass.states.get("sensor.mom")
+    assert state.state == "unknown"
+    assert state.attributes["upcoming_date"] == "-"
+
+
+async def test_음력_변환에_실패하면_재시작해도_직전_상태로_되돌리지_않는다(hass, freezer):
+    # Given 직전 상태가 5로 저장돼 있고, 오늘 2050-06-01이라 다음 설날을 변환할 수 없다
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2050, 6, 1, 9, 0, tzinfo=KST))
+    mock_restore_cache(hass, [State("sensor.mom", "5")])
+    entry = make_entry("1990-01-01", lunar=True)
+    # When HA가 시작되면
+    await setup_entry(hass, entry)
+    # Then 오래된 값 5가 아니라 알 수 없음
+    assert hass.states.get("sensor.mom").state == "unknown"

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from calendar import isleap
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 import logging
 
 from korean_lunar_calendar import KoreanLunarCalendar
@@ -16,8 +16,6 @@ from korean_lunar_calendar import KoreanLunarCalendar
 from .const import INTERCALATION
 
 _LOGGER = logging.getLogger(__name__)
-
-_INVALID_SOLAR = "0000-00-00"
 
 
 @dataclass(frozen=True)
@@ -55,19 +53,40 @@ def solar_to_lunar(solar_date: date) -> str:
     return calendar.LunarIsoFormat().replace(" Intercalation", INTERCALATION)
 
 
-def _lunar_in_year(anniv: Anniversary, year: int) -> date | None:
-    """음력 기념일의 월·일을 year 해의 양력 날짜로 바꾼다."""
-    lunar_date = anniv.date
+def _lunar_to_solar(year: int, month: int, day: int, intercalation: bool) -> date | None:
+    """음력 날짜를 양력으로. 없는 날짜이거나 변환 범위 밖이면 None."""
     calendar = KoreanLunarCalendar()
-    calendar.setLunarDate(year, lunar_date.month, lunar_date.day, anniv.intercalation)
-    if calendar.SolarIsoFormat() == _INVALID_SOLAR:
-        # 해당 연도에 존재하지 않는 음력 날짜 → 하루 앞당겨 보정
-        calib = lunar_date - timedelta(1)
-        calendar.setLunarDate(year, calib.month, calib.day, anniv.intercalation)
-        _LOGGER.warning(
-            "Non-existent date correction: %s -> %s", lunar_date, calendar.SolarIsoFormat()
-        )
+    calendar.setLunarDate(year, month, day, intercalation)
     return _parse_iso(calendar.SolarIsoFormat())
+
+
+def _lunar_in_year(anniv: Anniversary, year: int) -> date | None:
+    """음력 기념일의 월·일을 year 해의 양력 날짜로 바꾼다.
+
+    그 해에 없는 날짜는 30일이면 29일로, 윤달이 없으면 평달로 차례로 보정한다.
+    그래도 바꿀 수 없으면(변환 범위 밖) None.
+    """
+    month, day = anniv.date.month, anniv.date.day
+    candidates = [(day, anniv.intercalation)]
+    if day == 30:
+        candidates.append((29, anniv.intercalation))
+    if anniv.intercalation:
+        candidates.append((day, False))
+        if day == 30:
+            candidates.append((29, False))
+
+    for cand_day, cand_leap in candidates:
+        solar = _lunar_to_solar(year, month, cand_day, cand_leap)
+        if solar is None:
+            continue
+        if (cand_day, cand_leap) != candidates[0]:
+            _LOGGER.warning(
+                "Non-existent date correction: %s -> %s", anniv.date, solar
+            )
+        return solar
+
+    _LOGGER.warning("Lunar date conversion failed: %s in %s", anniv.date, year)
+    return None
 
 
 def _lunar_origin(anniv: Anniversary, today: date) -> date | None:
@@ -75,9 +94,9 @@ def _lunar_origin(anniv: Anniversary, today: date) -> date | None:
     if anniv.mmdd:
         return _lunar_in_year(anniv, today.year)
     lunar_date = anniv.date
-    calendar = KoreanLunarCalendar()
-    calendar.setLunarDate(lunar_date.year, lunar_date.month, lunar_date.day, anniv.intercalation)
-    return _parse_iso(calendar.SolarIsoFormat())
+    return _lunar_to_solar(
+        lunar_date.year, lunar_date.month, lunar_date.day, anniv.intercalation
+    )
 
 
 def lunar_gapja(lunar_date_str: str) -> str:
@@ -102,19 +121,19 @@ def is_past(anniv: Anniversary, today: date) -> bool:
     return (this_year - today).days < 0
 
 
-def past_days(anniv: Anniversary, today: date) -> int:
-    """기념일(첫날 포함)부터 오늘까지의 일수."""
+def past_days(anniv: Anniversary, today: date) -> int | None:
+    """기념일(첫날 포함)부터 오늘까지의 일수. 기념일을 양력으로 바꿀 수 없으면 None."""
     origin = _lunar_origin(anniv, today) if anniv.lunar else anniv.date
     if origin is None:
-        return 0
+        return None
     return (today - origin).days + 1
 
 
-def upcoming_count(anniv: Anniversary, today: date) -> int:
-    """다가올 기념일이 몇 번째인지."""
+def upcoming_count(anniv: Anniversary, today: date) -> int | None:
+    """다가올 기념일이 몇 번째인지. 기념일을 양력으로 바꿀 수 없으면 None."""
     origin = _lunar_origin(anniv, today) if anniv.lunar else anniv.date
     if origin is None:
-        return 0
+        return None
     offset = 1 if is_past(anniv, today) else 0
     return today.year - origin.year + offset
 
@@ -128,8 +147,8 @@ def korean_age(anniv: Anniversary, today: date, upcoming_date_str: str) -> int:
     return today.year - anniv.date.year + passed_this_year
 
 
-def d_day(anniv: Anniversary, today: date) -> tuple[int, str]:
-    """다가올 기념일까지 남은 일수와 그 날짜."""
+def d_day(anniv: Anniversary, today: date) -> tuple[int, str] | None:
+    """다가올 기념일까지 남은 일수와 그 날짜. 날짜를 구할 수 없으면 None."""
     if anniv.lunar:
         # 전년도 음력 기준 양력일이 아직 지나지 않았으면 그쪽이 더 가까운 기념일
         early = _lunar_in_year(anniv, today.year - 1)
@@ -148,13 +167,20 @@ def d_day(anniv: Anniversary, today: date) -> tuple[int, str]:
             upcoming = _solar_in_year(anniv.date, today.year)
 
     if upcoming is None:
-        return 0, _INVALID_SOLAR
+        return None
     return (upcoming - today).days, upcoming.strftime("%Y-%m-%d")
 
 
-def build_state(anniv: Anniversary, anniv_type: str, today: date) -> tuple[int, dict]:
-    """센서 상태(D-Day)와 속성을 만든다."""
-    days, upcoming = d_day(anniv, today)
+def _or_dash(value: int | None) -> int | str:
+    return "-" if value is None else value
+
+
+def build_state(
+    anniv: Anniversary, anniv_type: str, today: date
+) -> tuple[int | None, dict]:
+    """센서 상태(D-Day)와 속성을 만든다. 다가올 날짜를 구할 수 없으면 상태는 None."""
+    result = d_day(anniv, today)
+    days, upcoming = result if result else (None, "-")
 
     if anniv.lunar:
         solar_date = _lunar_origin(anniv, today) or anniv.date
@@ -170,11 +196,13 @@ def build_state(anniv: Anniversary, anniv_type: str, today: date) -> tuple[int, 
         "solar_date": solar_date.strftime("%Y-%m-%d"),
         "lunar_date": lunar_date,
         "lunar_date_gapja": lunar_gapja(lunar_date),
-        "past_days": "-" if anniv.mmdd else past_days(anniv, today),
-        "upcoming_count": "-" if anniv.mmdd else upcoming_count(anniv, today),
+        "past_days": "-" if anniv.mmdd else _or_dash(past_days(anniv, today)),
+        "upcoming_count": "-" if anniv.mmdd else _or_dash(upcoming_count(anniv, today)),
         "upcoming_date": upcoming,
         "korean_age": (
-            "-" if anniv.mmdd or anniv_type != "birth" else korean_age(anniv, today, upcoming)
+            "-"
+            if anniv.mmdd or anniv_type != "birth" or days is None
+            else korean_age(anniv, today, upcoming)
         ),
         "is_lunar": anniv.lunar,
         "is_mmdd": anniv.mmdd,

@@ -6,6 +6,7 @@ HA API를 쓰지 않는 순수 계산만 다룬다. (패키지 임포트 때문�
 from datetime import date
 import logging
 
+from custom_components.anniversary_calculator import calc
 from custom_components.anniversary_calculator.calc import (
     Anniversary,
     build_state,
@@ -286,3 +287,63 @@ def test_오늘이_2월_29일이어도_없는_음력_30일은_보정한_날짜�
     anniv = Anniversary(date(1990, 6, 30), lunar=True)
     # When / Then 음력 2028-06-29 = 양력 2028-08-19
     assert d_day(anniv, date(2028, 2, 29)) == (172, "2028-08-19")
+
+
+# --- 음력 보정과 변환 실패 (#3) ----------------------------------------------
+
+def test_윤달_기념일은_그_윤달이_없는_해에는_평달_날짜로_계산한다():
+    # Given 음력 2023년 윤2월 1일, 오늘 2026-01-01. 2026년에는 윤2월이 없다
+    anniv = Anniversary(date(2023, 2, 1), lunar=True, intercalation=True)
+    # When / Then 평2월 1일 = 양력 2026-03-19
+    assert d_day(anniv, date(2026, 1, 1)) == (77, "2026-03-19")
+
+
+def test_변환할_수_있는_범위를_벗어나면_D_Day를_계산하지_않고_경고를_남긴다(caplog):
+    # Given 음력 1/1, 오늘 2050-06-01. 올해 설날은 지났고 2051년은 변환 범위 밖
+    anniv = Anniversary(date(1990, 1, 1), lunar=True)
+    # When
+    with caplog.at_level(logging.WARNING):
+        result = d_day(anniv, date(2050, 6, 1))
+    # Then 당일(0)로 착각하지 않도록 결과가 없다
+    assert result is None
+    assert "Lunar date conversion failed" in caplog.text
+
+
+def test_변환에_실패하면_상태는_없고_다가올_날짜와_나이는_대시다():
+    # Given 음력 생일 1/1, 오늘 2050-06-01
+    anniv = Anniversary(date(1990, 1, 1), lunar=True)
+    # When
+    state, attrs = build_state(anniv, "birth", date(2050, 6, 1))
+    # Then
+    assert state is None
+    assert attrs["upcoming_date"] == "-"
+    assert attrs["korean_age"] == "-"
+
+
+def test_윤달_30일은_윤달_29일_평달_30일_평달_29일_순서로_보정한다(monkeypatch, caplog):
+    # Given 라이브러리가 평달 29일만 바꿀 수 있다고 가정(윤달 대체를 직접 하지 않는 경우)
+    calls = []
+
+    def fake_lunar_to_solar(year, month, day, intercalation):
+        calls.append((day, intercalation))
+        return date(2026, 6, 14) if (day, intercalation) == (29, False) else None
+
+    monkeypatch.setattr(calc, "_lunar_to_solar", fake_lunar_to_solar)
+    anniv = Anniversary(date(2020, 4, 30), lunar=True, intercalation=True)
+    # When
+    with caplog.at_level(logging.WARNING):
+        result = calc._lunar_in_year(anniv, 2026)
+    # Then
+    assert calls == [(30, True), (29, True), (30, False), (29, False)]
+    assert result == date(2026, 6, 14)
+    assert "Non-existent date correction" in caplog.text
+
+
+def test_입력한_해의_음력을_바꿀_수_없으면_경과일과_횟수는_대시다():
+    # Given 변환 범위 밖 연도로 저장된 음력 기념일(2060년 1/1), 오늘 2026-12-15
+    anniv = Anniversary(date(2060, 1, 1), lunar=True)
+    # When
+    _, attrs = build_state(anniv, "anniversary", TODAY)
+    # Then 0일·0번째로 착각하지 않도록
+    assert attrs["past_days"] == "-"
+    assert attrs["upcoming_count"] == "-"
