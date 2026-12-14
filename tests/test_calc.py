@@ -234,6 +234,22 @@ def test_다음_해가_윤년이면_양력_2월_29일_기념일은_2월_29일이
     assert d_day(FEB29, today) == (365, "2028-02-29")
 
 
+def test_윤년_2월_29일에는_양력_2월_29일_기념일이_당일이다():
+    today = date(2028, 2, 29)
+    assert is_past(FEB29, today) is False
+    assert d_day(FEB29, today) == (0, "2028-02-29")
+
+
+def test_윤년_2월_28일에는_양력_2월_29일_기념일이_하루_남았다():
+    assert d_day(FEB29, date(2028, 2, 28)) == (1, "2028-02-29")
+
+
+def test_윤년_3월_1일에는_다음_평년의_2월_28일까지_남은_일수를_준다():
+    today = date(2028, 3, 1)
+    assert is_past(FEB29, today) is True
+    assert d_day(FEB29, today) == (364, "2029-02-28")
+
+
 def test_양력_2월_29일_생일의_속성을_평년에도_만든다():
     # Given 2000-02-29 생일, 오늘 2026-12-15
     # When
