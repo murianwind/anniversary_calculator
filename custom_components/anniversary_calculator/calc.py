@@ -6,6 +6,7 @@ Home Assistant API를 쓰지 않는 순수 계산만 둔다. 센서는 오늘 �
 """
 from __future__ import annotations
 
+from calendar import isleap
 from dataclasses import dataclass
 from datetime import date, timedelta
 import logging
@@ -40,11 +41,11 @@ def _parse_iso(value: str) -> date | None:
         return None
 
 
-def _next_year_date(anniv: date, base_year: int) -> date:
-    """2월 29일처럼 다음 해에 없는 날짜는 2월 28일로 내린다."""
-    if anniv.month == 2 and anniv.day == 29:
-        return date(base_year + 1, 2, 28)
-    return date(base_year + 1, anniv.month, anniv.day)
+def _solar_in_year(anniv: date, year: int) -> date:
+    """양력 기념일의 월·일을 year 해의 날짜로. 평년의 2월 29일은 2월 28일로 내린다."""
+    if anniv.month == 2 and anniv.day == 29 and not isleap(year):
+        return date(year, 2, 28)
+    return date(year, anniv.month, anniv.day)
 
 
 def solar_to_lunar(solar_date: date) -> str:
@@ -97,7 +98,7 @@ def is_past(anniv: Anniversary, today: date) -> bool:
         if this_year is None:
             return False
     else:
-        this_year = date(today.year, anniv.date.month, anniv.date.day)
+        this_year = _solar_in_year(anniv.date, today.year)
     return (this_year - today).days < 0
 
 
@@ -140,12 +141,12 @@ def d_day(anniv: Anniversary, today: date) -> tuple[int, str]:
             ref = date(today.year + 1, today.month, today.day)
             upcoming = _lunar_in_year(anniv, ref.year)
         else:
-            upcoming = _next_year_date(anniv.date, today.year)
+            upcoming = _solar_in_year(anniv.date, today.year + 1)
     else:
         if anniv.lunar:
             upcoming = _lunar_in_year(anniv, today.year)
         else:
-            upcoming = date(today.year, anniv.date.month, anniv.date.day)
+            upcoming = _solar_in_year(anniv.date, today.year)
 
     if upcoming is None:
         return 0, _INVALID_SOLAR
