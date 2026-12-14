@@ -151,6 +151,11 @@ def test_양력을_음력으로_바꾸고_윤달이면_표시한다():
     assert solar_to_lunar(date(2023, 4, 5)) == "2023-02-15 (윤달)"
 
 
+def test_양력에_없는_음력_2월_29일도_갑자를_만든다():
+    # 1990년 음력 2/29 (양력 1990-02-29는 없다)
+    assert lunar_gapja("1990-02-29") == "경오년 기묘월 기축일"
+
+
 def test_해석할_수_없는_음력_문자열의_갑자는_대시다():
     assert lunar_gapja("잘못된 값") == "-"
 
@@ -402,6 +407,7 @@ def test_음력_2월_30일_기념일도_계산한다():
     assert attrs["upcoming_date"] == "2027-04-06"
     assert attrs["solar_date"] == "1990-03-26"
     assert attrs["lunar_date"] == "1990-02-30"
+    assert attrs["lunar_date_gapja"] == "경오년 기묘월 경인일"
 
 
 def test_평년에_MM_DD로_등록한_양력_2월_29일은_올해_2월_28일로_표시한다():
