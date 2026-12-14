@@ -130,3 +130,16 @@ async def test_오늘이_2월_29일이어도_음력_기념일_센서가_갱신�
     state = hass.states.get("sensor.mom")
     assert state.state == "350"
     assert state.attributes["upcoming_date"] == "2029-02-13"
+
+
+async def test_음력_변환에_실패하면_센서_상태는_알_수_없음이다(hass, freezer):
+    # Given 음력 1990-01-01, 오늘 2050-06-01. 다음 설날(2051년)은 변환 범위 밖
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2050, 6, 1, 9, 0, tzinfo=KST))
+    entry = make_entry("1990-01-01", lunar=True)
+    # When
+    await setup_entry(hass, entry)
+    # Then D-Day 0(당일)이 아니라 알 수 없음
+    state = hass.states.get("sensor.mom")
+    assert state.state == "unknown"
+    assert state.attributes["upcoming_date"] == "-"
