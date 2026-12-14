@@ -41,14 +41,6 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 2
     CONNECTION_CLASS = config_entries.CONN_CLASS_ASSUMED
 
-    def __init__(self) -> None:
-        """Initialize flow."""
-        self._name: str | None = None
-        self._date: str | None = None
-        self._type: str | None = None
-        self._is_lunar: bool | None = None
-        self._is_intercal: bool | None = None
-
     @staticmethod
     @callback
     def async_get_options_flow(
@@ -66,7 +58,6 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors[CONF_DATE] = "invalid_date"
             else:
                 name: str = user_input[CONF_NAME]
-                anniv_type: str = user_input[CONF_TYPE]
                 unique_id: str = user_input[CONF_UID]
 
                 # 사용자가 입력한 고유 ID 중복 검사

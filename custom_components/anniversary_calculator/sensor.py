@@ -43,9 +43,6 @@ async def async_setup_entry(
     date_str: str = config.get(CONF_DATE, "")
     is_lunar: bool = config.get(CONF_LUNAR)
     is_intercalation: bool = config.get(CONF_INTERCAL)
-    anniv_type: str = config.get(CONF_TYPE)
-    name: str = config.get(CONF_NAME)
-    unique_id: str = config.get(CONF_UID)
 
     anniv_date: YMD | None = None
     is_mmdd = False
@@ -90,7 +87,7 @@ class AnniversarySensor(SensorEntity):
         await super().async_added_to_hass()
 
         # 초기 상태 업데이트
-        self._update_internal_state(None)
+        self._update_internal_state()
 
         # 자정마다 타이머 시작 (local time 기준 00:00:01)
         self.async_on_remove(
@@ -137,7 +134,7 @@ class AnniversarySensor(SensorEntity):
     def extra_state_attributes(self):
         return self._attribute
 
-    def _update_internal_state(self, time_date) -> None:
+    def _update_internal_state(self) -> None:
         if self._date is None:
             self._state = None
             self._attribute = {}
@@ -152,5 +149,5 @@ class AnniversarySensor(SensorEntity):
     @callback
     def point_in_time_listener(self, _time_date) -> None:
         """자정마다 상태를 갱신."""
-        self._update_internal_state(None)
+        self._update_internal_state()
         self.async_schedule_update_ha_state()
