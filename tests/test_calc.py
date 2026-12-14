@@ -4,11 +4,15 @@
 HA 없이 돌아가는 순수 계산만 다룬다.
 """
 from datetime import date
+import logging
+
+import pytest
 
 from custom_components.anniversary_calculator.calc import (
     Anniversary,
     build_state,
     d_day,
+    is_past,
     lunar_gapja,
     solar_to_lunar,
 )
@@ -167,3 +171,47 @@ def test_연말의_음력_설날_기념일은_다음_해_설날까지_남은_일
     anniv = Anniversary(date(1990, 1, 1), lunar=True)
     # When / Then
     assert d_day(anniv, date(2026, 12, 31)) == (38, "2027-02-07")
+
+
+# --- 올해 기념일이 지났는지 -------------------------------------------------
+
+def test_기념일이_오늘이면_아직_지나지_않았다():
+    assert is_past(Anniversary(date(2000, 12, 15)), TODAY) is False
+
+
+def test_기념일이_어제였으면_지났다():
+    assert is_past(Anniversary(date(2000, 12, 14)), TODAY) is True
+
+
+# --- 음력 보정 ---------------------------------------------------------------
+
+def test_올해_없는_음력_30일은_29일로_보정하고_경고를_남긴다(caplog):
+    # Given 음력 4/30 기념일. 2025, 2026년 음력 4월은 29일까지만 있음
+    anniv = Anniversary(date(1990, 4, 30), lunar=True)
+    today = date(2026, 5, 1)
+    # When
+    with caplog.at_level(logging.WARNING):
+        days, upcoming = d_day(anniv, today)
+    # Then 음력 2026-04-29 = 양력 2026-06-14
+    assert (days, upcoming) == (44, "2026-06-14")
+    assert "Non-existent date correction" in caplog.text
+
+
+# --- 알려진 버그 (해당 이슈 PR에서 xfail을 뗀다) -----------------------------
+
+@pytest.mark.xfail(raises=ValueError, strict=True, reason="#1 양력 2월 29일 평년 처리")
+def test_양력_2월_29일_기념일은_평년에_2월_28일로_계산한다():
+    # Given 2000-02-29 기념일, 오늘 2026-12-15
+    anniv = Anniversary(date(2000, 2, 29))
+    # When / Then
+    assert d_day(anniv, TODAY) == (75, "2027-02-28")
+
+
+@pytest.mark.xfail(raises=ValueError, strict=True, reason="#2 오늘이 2월 29일일 때 다음 해 계산")
+def test_오늘이_2월_29일이어도_지난_음력_기념일의_다음_날짜를_준다():
+    # Given 음력 1/1(2028년은 양력 1/26), 오늘 2028-02-29
+    anniv = Anniversary(date(1990, 1, 1), lunar=True)
+    # When
+    days, upcoming = d_day(anniv, date(2028, 2, 29))
+    # Then 다음 해 음력 1/1로 간다
+    assert upcoming.startswith("2029-")

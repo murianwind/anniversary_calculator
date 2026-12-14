@@ -95,3 +95,15 @@ async def test_자정이_지나면_D_Day가_하루_줄어든다(hass, kst_today,
     await hass.async_block_till_done()
     # Then
     assert hass.states.get("sensor.mom").state == "84"
+
+
+async def test_음력_여부가_없는_항목은_양력으로_본다(hass, kst_today):
+    # Given 음력·윤달 값이 저장되지 않은 항목
+    data = dict(make_entry("1990-03-10").data)
+    del data[CONF_LUNAR]
+    del data[CONF_INTERCAL]
+    entry = MockConfigEntry(domain=DOMAIN, version=2, unique_id="mom", data=data)
+    # When
+    await setup_entry(hass, entry)
+    # Then
+    assert hass.states.get("sensor.mom").attributes["is_lunar"] is False
