@@ -480,3 +480,17 @@ def test_변환_실패_경고도_같은_해에는_한_번만_남긴다(caplog):
         build_state(anniv, "birth", date(2050, 6, 2))
     # Then 2051년 변환 실패 경고는 한 줄
     assert _count(caplog, "Lunar date conversion failed") == 1
+
+
+def test_서로_다른_기념일의_음력_보정_경고는_기념일마다_남긴다(caplog):
+    # Given 같은 음력 4/30이지만 입력 연도가 다른 기념일 2개. 2025, 2026년 음력 4월은 29일까지만 있음
+    first = Anniversary(date(1990, 4, 30), lunar=True)
+    second = Anniversary(date(1985, 4, 30), lunar=True)
+    today = date(2026, 5, 1)
+    # When 각각 갱신하면
+    with caplog.at_level(logging.WARNING):
+        build_state(first, "birth", today)
+        build_state(second, "birth", today)
+    # Then 기념일마다 보정한 해(2025, 2026)의 경고가 남는다
+    assert _count(caplog, "Non-existent date correction: 1990-04-30") == 2
+    assert _count(caplog, "Non-existent date correction: 1985-04-30") == 2
