@@ -382,3 +382,20 @@ async def test_새해가_되면_음력_MM_DD_기념일의_음력_날짜도_새�
     await hass.async_block_till_done()
     # Then
     assert hass.states.get("sensor.mom").attributes["lunar_date"] == "2027-03-01"
+
+
+async def test_윤년에_등록한_MM_DD_02_29는_평년이_되면_2월_28일로_바뀐다(hass, freezer):
+    # Given 윤년 2028-12-15에 연도 없는 02-29로 등록
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2028, 12, 15, 9, 0, tzinfo=KST))
+    await setup_entry(hass, make_entry("02-29", anniv_type="anniversary"))
+    assert hass.states.get("sensor.mom").attributes["solar_date"] == "2028-02-29"
+    # When 재시작 없이 2029년(평년) 첫 자정이 지나면
+    new_year = datetime(2029, 1, 1, 0, 0, 1, tzinfo=KST)
+    freezer.move_to(new_year)
+    async_fire_time_changed(hass, new_year)
+    await hass.async_block_till_done()
+    # Then
+    state = hass.states.get("sensor.mom")
+    assert state.attributes["solar_date"] == "2029-02-28"
+    assert state.attributes["upcoming_date"] == "2029-02-28"
