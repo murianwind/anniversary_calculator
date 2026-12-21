@@ -19,6 +19,10 @@ from .const import INTERCALATION
 
 _LOGGER = logging.getLogger(__name__)
 
+# 이미 남긴 음력 보정·변환 실패 경고. 한 번의 갱신에서도 같은 해를 여러 번 바꾸고
+# 갱신은 매일 반복되므로, (기념일, 해, 내용)마다 경고를 한 번만 남긴다.
+_LOGGED_LUNAR_ISSUES: set[tuple] = set()
+
 _FULL_PATTERN = re.compile(r"(\d{4})-(\d{2})-(\d{2})", re.ASCII)
 _MMDD_PATTERN = re.compile(r"(\d{2})-(\d{2})", re.ASCII)
 # 연도 없는 MM-DD를 검사할 때 붙이는 해. 윤년이라 02-29도 받는다.
@@ -144,15 +148,25 @@ def _lunar_in_year(anniv: Anniversary, year: int) -> date | None:
         if solar is None:
             continue
         if (cand_day, cand_leap) != candidates[0]:
-            _LOGGER.warning(
+            _warn_once(
+                (anniv, year, "correction"),
                 "Non-existent date correction: %s -> %s", anniv.date.isoformat(), solar
             )
         return solar
 
-    _LOGGER.warning(
+    _warn_once(
+        (anniv, year, "failure"),
         "Lunar date conversion failed: %s in %s", anniv.date.isoformat(), year
     )
     return None
+
+
+def _warn_once(key: tuple, message: str, *args) -> None:
+    """같은 key의 경고는 처음 한 번만 남긴다."""
+    if key in _LOGGED_LUNAR_ISSUES:
+        return
+    _LOGGED_LUNAR_ISSUES.add(key)
+    _LOGGER.warning(message, *args)
 
 
 def _lunar_origin(anniv: Anniversary, today: date) -> date | None:

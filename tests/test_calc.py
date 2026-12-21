@@ -440,3 +440,57 @@ def test_올해_없는_음력_MM_DD_30일의_갑자는_대시다():
     # Then 올해 없는 날짜라 갑자는 없고, 다가올 날짜는 29일로 보정해 계산한다
     assert attrs["lunar_date_gapja"] == "-"
     assert attrs["upcoming_date"] == "2027-04-06"
+
+
+# --- 음력 경고 반복 (#18) ----------------------------------------------------
+
+def _count(caplog, message):
+    return sum(message in record.getMessage() for record in caplog.records)
+
+
+def test_한_번의_갱신에서_같은_음력_보정_경고는_한_번만_남긴다(caplog):
+    # Given 음력 4/30 기념일. 2025, 2026년 음력 4월은 29일까지만 있음
+    anniv = Anniversary(date(1990, 4, 30), lunar=True)
+    today = date(2026, 5, 1)
+    # When 센서 갱신 한 번처럼 상태 전체를 만든다
+    with caplog.at_level(logging.WARNING):
+        build_state(anniv, "birth", today)
+    # Then 보정한 해(2025, 2026)마다 경고는 한 줄씩만
+    assert _count(caplog, "Non-existent date correction") == 2
+
+
+def test_다음_날_다시_갱신해도_이미_남긴_음력_보정_경고는_다시_남기지_않는다(caplog):
+    # Given 음력 4/30 기념일로 하루 갱신을 마친 상태
+    anniv = Anniversary(date(1990, 4, 30), lunar=True)
+    build_state(anniv, "birth", date(2026, 5, 1))
+    caplog.clear()
+    # When 다음 날 다시 갱신하면
+    with caplog.at_level(logging.WARNING):
+        build_state(anniv, "birth", date(2026, 5, 2))
+    # Then 새 경고는 없다
+    assert _count(caplog, "Non-existent date correction") == 0
+
+
+def test_변환_실패_경고도_같은_해에는_한_번만_남긴다(caplog):
+    # Given 음력 1/1, 오늘 2050-06-01. 2051년은 변환 범위 밖
+    anniv = Anniversary(date(1990, 1, 1), lunar=True)
+    # When 이틀 연속 갱신하면
+    with caplog.at_level(logging.WARNING):
+        build_state(anniv, "birth", date(2050, 6, 1))
+        build_state(anniv, "birth", date(2050, 6, 2))
+    # Then 2051년 변환 실패 경고는 한 줄
+    assert _count(caplog, "Lunar date conversion failed") == 1
+
+
+def test_서로_다른_기념일의_음력_보정_경고는_기념일마다_남긴다(caplog):
+    # Given 같은 음력 4/30이지만 입력 연도가 다른 기념일 2개. 2025, 2026년 음력 4월은 29일까지만 있음
+    first = Anniversary(date(1990, 4, 30), lunar=True)
+    second = Anniversary(date(1985, 4, 30), lunar=True)
+    today = date(2026, 5, 1)
+    # When 각각 갱신하면
+    with caplog.at_level(logging.WARNING):
+        build_state(first, "birth", today)
+        build_state(second, "birth", today)
+    # Then 기념일마다 보정한 해(2025, 2026)의 경고가 남는다
+    assert _count(caplog, "Non-existent date correction: 1990-04-30") == 2
+    assert _count(caplog, "Non-existent date correction: 1985-04-30") == 2
