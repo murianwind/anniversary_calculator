@@ -54,9 +54,6 @@ async def async_setup_entry(
         _LOGGER.error("Invalid anniversary date: %s", date_str)
     else:
         anniv_date, is_mmdd = parsed
-        if is_mmdd:
-            this_year = dt_util.as_local(dt_util.utcnow()).date().year
-            anniv_date = anniv_date._replace(year=this_year)
 
     sensor = AnniversarySensor(entry, anniv_date, is_mmdd)
 
@@ -141,8 +138,10 @@ class AnniversarySensor(SensorEntity):
             return
 
         today = dt_util.as_local(dt_util.utcnow()).date()
+        # 연도 없는 기념일은 갱신할 때마다 올해 연도를 붙여 새해에도 맞게 계산한다.
+        anniv_date = self._date._replace(year=today.year) if self._mmdd else self._date
         anniv = Anniversary(
-            self._date, bool(self._lunar), bool(self._intercalation), self._mmdd
+            anniv_date, bool(self._lunar), bool(self._intercalation), self._mmdd
         )
         self._state, self._attribute = build_state(anniv, self._type, today)
 
