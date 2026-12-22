@@ -494,3 +494,65 @@ def test_서로_다른_기념일의_음력_보정_경고는_기념일마다_남�
     # Then 기념일마다 보정한 해(2025, 2026)의 경고가 남는다
     assert _count(caplog, "Non-existent date correction: 1990-04-30") == 2
     assert _count(caplog, "Non-existent date correction: 1985-04-30") == 2
+
+
+# --- 다음 양력 해로 넘어가는 음력 연말 기념일 (#22, #23) ---------------------
+
+LUNAR_YEAR_END = Anniversary(date(1985, 12, 20), lunar=True)
+
+
+def test_음력_연말_기념일이_다음_양력_해에_오면_음력_연도로_횟수를_센다():
+    # Given 음력 1985-12-20(양력 1986년 1월), 오늘 2026-03-01.
+    # 다가올 기념일은 음력 2026-12-20(양력 2027년 1월)
+    today = date(2026, 3, 1)
+    # When
+    _, attrs = build_state(LUNAR_YEAR_END, "anniversary", today)
+    # Then 41번째(음력 2026 - 1985)
+    assert attrs["upcoming_date"].startswith("2027-01-")
+    assert attrs["upcoming_count"] == 41
+
+
+def test_작년_음력_연도의_기념일이_남았으면_그_음력_연도로_횟수를_센다():
+    # Given 오늘 2026-01-10. 다가올 기념일은 음력 2025-12-20(양력 2026-02-07)
+    today = date(2026, 1, 10)
+    # When
+    _, attrs = build_state(LUNAR_YEAR_END, "anniversary", today)
+    # Then 40번째(음력 2025 - 1985)
+    assert attrs["upcoming_date"] == "2026-02-07"
+    assert attrs["upcoming_count"] == 40
+
+
+@pytest.mark.parametrize(
+    ("today", "expected"),
+    [(date(2026, 1, 10), 40), (date(2026, 3, 1), 41)],
+    ids=["작년_음력_생일이_남음", "올해_음력_생일이_다음_양력_해"],
+)
+def test_음력_연말_생일의_한국_나이는_다가올_생일의_음력_연도로_센다(today, expected):
+    # Given 음력 1985-12-20 생일
+    # When
+    _, attrs = build_state(LUNAR_YEAR_END, "birth", today)
+    # Then 한국 나이는 다가올 기념일 횟수와 같다
+    assert attrs["korean_age"] == expected
+    assert attrs["korean_age"] == attrs["upcoming_count"]
+
+
+def test_음력_연말_기념일_당일은_D_0이고_다음_날은_다음_기념일로_넘어간다():
+    # Given 음력 1985-12-20. 음력 2025-12-20 = 양력 2026-02-07
+    # When 당일
+    state, attrs = build_state(LUNAR_YEAR_END, "anniversary", date(2026, 2, 7))
+    # Then
+    assert (state, attrs["upcoming_count"]) == (0, 40)
+    # When 다음 날
+    state, attrs = build_state(LUNAR_YEAR_END, "anniversary", date(2026, 2, 8))
+    # Then 음력 2026-12-20(양력 2027년)이 41번째
+    assert attrs["upcoming_date"].startswith("2027-")
+    assert attrs["upcoming_count"] == 41
+
+
+def test_다가올_날짜만_변환_범위_밖이면_횟수도_대시다():
+    # Given 음력 1990-01-01 생일, 오늘 2050-06-01. 2051년은 변환 범위 밖
+    anniv = Anniversary(date(1990, 1, 1), lunar=True)
+    # When
+    _, attrs = build_state(anniv, "birth", date(2050, 6, 1))
+    # Then
+    assert attrs["upcoming_count"] == "-"

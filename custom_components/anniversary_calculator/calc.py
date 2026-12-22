@@ -199,14 +199,18 @@ def lunar_gapja(lunar_date_str: str) -> str:
     return calendar.getGapJaString()
 
 
+def _in_year(anniv: Anniversary, year: int) -> date | None:
+    """기념일의 월·일을 year 해(음력이면 음력 연도)의 양력 날짜로."""
+    if anniv.lunar:
+        return _lunar_in_year(anniv, year)
+    return _solar_in_year(anniv.date, year)
+
+
 def is_past(anniv: Anniversary, today: date) -> bool:
     """올해 기념일이 이미 지났는지."""
-    if anniv.lunar:
-        this_year = _lunar_in_year(anniv, today.year)
-        if this_year is None:
-            return False
-    else:
-        this_year = _solar_in_year(anniv.date, today.year)
+    this_year = _in_year(anniv, today.year)
+    if this_year is None:
+        return False
     return (this_year - today).days < 0
 
 
@@ -219,45 +223,47 @@ def past_days(anniv: Anniversary, today: date) -> int | None:
 
 
 def upcoming_count(anniv: Anniversary, today: date) -> int | None:
-    """다가올 기념일이 몇 번째인지. 기념일을 양력으로 바꿀 수 없으면 None."""
-    origin = _origin(anniv, today)
-    if origin is None:
+    """다가올 기념일이 몇 번째인지. 첫날이나 다가올 날짜를 양력으로 바꿀 수 없으면 None.
+
+    다가올 기념일을 만든 해(음력은 음력 연도)에서 입력한 해를 뺀다. 음력 연말
+    기념일은 양력으로 이듬해에 오므로 양력 연도로 세면 한 해가 어긋난다.
+    """
+    if _origin(anniv, today) is None:
         return None
-    offset = 1 if is_past(anniv, today) else 0
-    return today.year - origin.year + offset
-
-
-def korean_age(anniv: Anniversary, today: date, upcoming_date_str: str) -> int:
-    """다가올 생일 기준 한국 나이."""
-    upcoming = _parse_iso(upcoming_date_str)
+    upcoming = _upcoming(anniv, today)
     if upcoming is None:
-        return 0
-    passed_this_year = 1 if upcoming.year > today.year else 0
-    return today.year - anniv.date.year + passed_this_year
+        return None
+    return upcoming.year - anniv.date.year
 
 
-def d_day(anniv: Anniversary, today: date) -> tuple[int, str] | None:
-    """다가올 기념일까지 남은 일수와 그 날짜. 날짜를 구할 수 없으면 None."""
+class _Upcoming(NamedTuple):
+    """다가올 기념일의 양력 날짜와 그 날짜를 만든 해(음력은 음력 연도)."""
+
+    date: date
+    year: int
+
+
+def _upcoming(anniv: Anniversary, today: date) -> _Upcoming | None:
+    """다가올 기념일. 날짜를 구할 수 없으면 None."""
     if anniv.lunar:
         # 전년도 음력 기준 양력일이 아직 지나지 않았으면 그쪽이 더 가까운 기념일
         early = _lunar_in_year(anniv, today.year - 1)
         if early and (early - today).days >= 0:
-            return (early - today).days, early.strftime("%Y-%m-%d")
+            return _Upcoming(early, today.year - 1)
 
-    if is_past(anniv, today):
-        if anniv.lunar:
-            upcoming = _lunar_in_year(anniv, today.year + 1)
-        else:
-            upcoming = _solar_in_year(anniv.date, today.year + 1)
-    else:
-        if anniv.lunar:
-            upcoming = _lunar_in_year(anniv, today.year)
-        else:
-            upcoming = _solar_in_year(anniv.date, today.year)
-
+    year = today.year + 1 if is_past(anniv, today) else today.year
+    upcoming = _in_year(anniv, year)
     if upcoming is None:
         return None
-    return (upcoming - today).days, upcoming.strftime("%Y-%m-%d")
+    return _Upcoming(upcoming, year)
+
+
+def d_day(anniv: Anniversary, today: date) -> tuple[int, str] | None:
+    """다가올 기념일까지 남은 일수와 그 날짜. 날짜를 구할 수 없으면 None."""
+    upcoming = _upcoming(anniv, today)
+    if upcoming is None:
+        return None
+    return (upcoming.date - today).days, upcoming.date.strftime("%Y-%m-%d")
 
 
 def _or_dash(value: int | None) -> int | str:
@@ -270,6 +276,7 @@ def build_state(
     """센서 상태(D-Day)와 속성을 만든다. 다가올 날짜를 구할 수 없으면 상태는 None."""
     result = d_day(anniv, today)
     days, upcoming = result if result else (None, "-")
+    count = upcoming_count(anniv, today)
 
     if anniv.lunar:
         solar_date = _lunar_origin(anniv, today) or anniv.date
@@ -287,12 +294,13 @@ def build_state(
         "lunar_date": lunar_date,
         "lunar_date_gapja": lunar_gapja(lunar_date),
         "past_days": "-" if anniv.mmdd else _or_dash(past_days(anniv, today)),
-        "upcoming_count": "-" if anniv.mmdd else _or_dash(upcoming_count(anniv, today)),
+        "upcoming_count": "-" if anniv.mmdd else _or_dash(count),
         "upcoming_date": upcoming,
+        # 다가올 생일 기준 한국 나이는 다가올 생일이 몇 번째인지와 같다.
         "korean_age": (
             "-"
             if anniv.mmdd or anniv_type != "birth" or days is None
-            else korean_age(anniv, today, upcoming)
+            else _or_dash(count)
         ),
         "is_lunar": anniv.lunar,
         "is_mmdd": anniv.mmdd,
