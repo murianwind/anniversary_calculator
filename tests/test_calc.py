@@ -534,3 +534,25 @@ def test_음력_연말_생일의_한국_나이는_다가올_생일의_음력_연
     # Then 한국 나이는 다가올 기념일 횟수와 같다
     assert attrs["korean_age"] == expected
     assert attrs["korean_age"] == attrs["upcoming_count"]
+
+
+def test_음력_연말_기념일_당일은_D_0이고_다음_날은_다음_기념일로_넘어간다():
+    # Given 음력 1985-12-20. 음력 2025-12-20 = 양력 2026-02-07
+    # When 당일
+    state, attrs = build_state(LUNAR_YEAR_END, "anniversary", date(2026, 2, 7))
+    # Then
+    assert (state, attrs["upcoming_count"]) == (0, 40)
+    # When 다음 날
+    state, attrs = build_state(LUNAR_YEAR_END, "anniversary", date(2026, 2, 8))
+    # Then 음력 2026-12-20(양력 2027년)이 41번째
+    assert attrs["upcoming_date"].startswith("2027-")
+    assert attrs["upcoming_count"] == 41
+
+
+def test_다가올_날짜만_변환_범위_밖이면_횟수도_대시다():
+    # Given 음력 1990-01-01 생일, 오늘 2050-06-01. 2051년은 변환 범위 밖
+    anniv = Anniversary(date(1990, 1, 1), lunar=True)
+    # When
+    _, attrs = build_state(anniv, "birth", date(2050, 6, 1))
+    # Then
+    assert attrs["upcoming_count"] == "-"
