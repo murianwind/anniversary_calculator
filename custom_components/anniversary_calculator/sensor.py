@@ -74,7 +74,7 @@ class AnniversarySensor(SensorEntity):
         self._unique_id = config.get(CONF_UID)
         self._mmdd = is_mmdd
         self.entity_id = f"sensor.{slugify(self._unique_id)}"
-        self._state = None
+        self._attr_native_value = None
         self._attribute: dict = {}
         self.model = MODEL
         self.manufacturer = MANUFACT
@@ -115,10 +115,6 @@ class AnniversarySensor(SensorEntity):
         return self._name
 
     @property
-    def state(self):
-        return self._state
-
-    @property
     def icon(self):
         icons = {
             'birth': 'mdi:calendar-star',
@@ -133,7 +129,7 @@ class AnniversarySensor(SensorEntity):
 
     def _update_internal_state(self) -> None:
         if self._date is None:
-            self._state = None
+            self._attr_native_value = None
             self._attribute = {}
             return
 
@@ -143,7 +139,7 @@ class AnniversarySensor(SensorEntity):
         anniv = Anniversary(
             anniv_date, bool(self._lunar), bool(self._intercalation), self._mmdd
         )
-        self._state, self._attribute = build_state(anniv, self._type, today)
+        self._attr_native_value, self._attribute = build_state(anniv, self._type, today)
 
     @callback
     def point_in_time_listener(self, _time_date) -> None:

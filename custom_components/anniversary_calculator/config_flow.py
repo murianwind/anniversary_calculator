@@ -39,7 +39,6 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Anniversary Calculator."""
 
     VERSION = 2
-    CONNECTION_CLASS = config_entries.CONN_CLASS_ASSUMED
 
     @staticmethod
     @callback
@@ -47,7 +46,7 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Create the options flow."""
-        return AnniversaryOptionsFlowHandler(config_entry)
+        return AnniversaryOptionsFlowHandler()
 
     async def async_step_user(self, user_input=None):
         """Handle the initial step."""
@@ -93,10 +92,6 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
     """Handle options flow for Anniversary Calculator."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow."""
-        super().__init__()
 
     async def async_step_init(self, user_input=None):
         """Manage the options."""

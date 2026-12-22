@@ -1,0 +1,40 @@
+{
+    "title": "Anniversary Calculator",
+    "config": {
+        "abort": {
+            "already_configured": "An anniversary with this unique ID is already registered."
+        },
+        "error": {
+            "invalid_date": "This date does not exist. Enter a real date as YYYY-MM-DD or MM-DD. A lunar date must exist in that year's lunar calendar, and a leap month must exist in that year."
+        },
+        "step": {
+            "user": {
+                "title": "Anniversary Calculator",
+                "data": {
+                    "anniv_name": "Anniversary name",
+                    "anniv_uid": "Unique ID (letters and numbers recommended, e.g. my_wedding_anniv)",
+                    "anniv_date": "Date (YYYY-MM-DD or MM-DD)",
+                    "anniv_type": "Anniversary type",
+                    "lunar": "Lunar calendar",
+                    "intercalation": "Leap month"
+                }
+            }
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "data": {
+                    "anniv_name": "Anniversary name",
+                    "anniv_date": "Date (YYYY-MM-DD or MM-DD)",
+                    "anniv_type": "Anniversary type",
+                    "lunar": "Lunar calendar",
+                    "intercalation": "Leap month"
+                }
+            }
+        },
+        "error": {
+            "invalid_date": "This date does not exist. Enter a real date as YYYY-MM-DD or MM-DD. A lunar date must exist in that year's lunar calendar, and a leap month must exist in that year."
+        }
+    }
+}
