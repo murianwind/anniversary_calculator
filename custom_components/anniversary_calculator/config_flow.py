@@ -24,16 +24,25 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def _date_error(user_input: dict) -> str | None:
+_DATE_KEYS = (CONF_DATE, CONF_LUNAR, CONF_INTERCAL)
+
+
+def _date_error(user_input: dict, saved: dict | None = None) -> str | None:
     """입력한 날짜의 오류 키. 등록과 옵션 화면이 같이 쓴다. 문제없으면 None.
 
     실제로 없는 날짜는 invalid_date, 첫날이 오늘보다 뒤인 날짜는 future_date.
+    saved(옵션 화면의 저장된 설정)와 날짜·음력·윤달이 같으면 새로 입력한 날짜가
+    아니므로, 검증이 생기기 전에 저장된 미래 날짜도 future_date로 막지 않는다.
     """
     lunar = user_input.get(CONF_LUNAR, False)
     intercalation = user_input.get(CONF_INTERCAL, False)
     parsed = parse_anniversary_date(user_input[CONF_DATE], lunar, intercalation)
     if parsed is None:
         return "invalid_date"
+    if saved is not None and all(
+        user_input.get(key, False) == saved.get(key, False) for key in _DATE_KEYS
+    ):
+        return None
     ymd, mmdd = parsed
     if is_future_date(ymd, mmdd, lunar, intercalation, dt_util.now().date()):
         return "future_date"
@@ -114,7 +123,7 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            if error := _date_error(user_input):
+            if error := _date_error(user_input, get_entry_config(self.config_entry)):
                 errors[CONF_DATE] = error
             else:
                 # 제목과 옵션을 한 번에 고쳐 업데이트 리스너(다시 불러오기)가 한 번만 돌게 한다.

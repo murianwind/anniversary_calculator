@@ -131,3 +131,26 @@ async def test_옵션에서도_미래_날짜는_오류를_보여준다(hass, kst
     # Then
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_DATE: "future_date"}
+
+
+async def test_이미_저장된_미래_날짜_항목은_날짜를_그대로_두면_옵션을_저장한다(hass, kst_today):
+    # Given 검증이 생기기 전에 미래 날짜로 저장된 항목
+    entry = MockConfigEntry(domain=DOMAIN, version=2, unique_id="mom", data=user_input("2030-01-01"))
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    options = {k: v for k, v in user_input("2030-01-01").items() if k != CONF_UID}
+    options[CONF_NAME] = "새 이름"
+    # When 이름만 바꾸면
+    result = await hass.config_entries.options.async_configure(result["flow_id"], options)
+    # Then 저장된다
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_HA_시간대의_오늘은_UTC로_어제여도_받는다(hass, freezer):
+    # Given HA 시간대 Asia/Seoul, 2026-12-15 00:30 KST(UTC로는 12-14)
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2026, 12, 15, 0, 30, tzinfo=ZoneInfo("Asia/Seoul")))
+    # When 오늘을 등록하면
+    result = await submit_user_step(hass, user_input("2026-12-15"))
+    # Then
+    assert result["type"] is FlowResultType.CREATE_ENTRY
