@@ -6,9 +6,10 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+import homeassistant.util.dt as dt_util
 
 from .helpers import get_entry_config
-from .calc import parse_anniversary_date
+from .calc import is_future_date, parse_anniversary_date
 from .const import (
     DOMAIN,
     CONF_UID,
@@ -23,16 +24,20 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def _is_valid_date(user_input: dict) -> bool:
-    """입력한 날짜가 실제로 있는 날짜인지. 등록과 옵션 화면이 같이 쓴다."""
-    return (
-        parse_anniversary_date(
-            user_input[CONF_DATE],
-            user_input.get(CONF_LUNAR, False),
-            user_input.get(CONF_INTERCAL, False),
-        )
-        is not None
-    )
+def _date_error(user_input: dict) -> str | None:
+    """입력한 날짜의 오류 키. 등록과 옵션 화면이 같이 쓴다. 문제없으면 None.
+
+    실제로 없는 날짜는 invalid_date, 첫날이 오늘보다 뒤인 날짜는 future_date.
+    """
+    lunar = user_input.get(CONF_LUNAR, False)
+    intercalation = user_input.get(CONF_INTERCAL, False)
+    parsed = parse_anniversary_date(user_input[CONF_DATE], lunar, intercalation)
+    if parsed is None:
+        return "invalid_date"
+    ymd, mmdd = parsed
+    if is_future_date(ymd, mmdd, lunar, intercalation, dt_util.now().date()):
+        return "future_date"
+    return None
 
 
 def _type_selector() -> selector.SelectSelector:
@@ -64,8 +69,8 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            if not _is_valid_date(user_input):
-                errors[CONF_DATE] = "invalid_date"
+            if error := _date_error(user_input):
+                errors[CONF_DATE] = error
             else:
                 name: str = user_input[CONF_NAME]
                 unique_id: str = user_input[CONF_UID]
@@ -109,8 +114,8 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            if not _is_valid_date(user_input):
-                errors[CONF_DATE] = "invalid_date"
+            if error := _date_error(user_input):
+                errors[CONF_DATE] = error
             else:
                 # 제목과 옵션을 한 번에 고쳐 업데이트 리스너(다시 불러오기)가 한 번만 돌게 한다.
                 # 아래 async_create_entry가 저장할 옵션은 이미 같은 값이라 리스너를 다시 부르지 않는다.
