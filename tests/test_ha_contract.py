@@ -5,6 +5,7 @@ from pathlib import Path
 from homeassistant import config_entries
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers import selector
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.anniversary_calculator import config_flow
 from custom_components.anniversary_calculator.const import ANNIV_TYPE, CONF_TYPE, DOMAIN
@@ -66,3 +67,28 @@ async def test_등록_화면의_기념일_종류는_번역되는_선택지로_�
     assert isinstance(field, selector.SelectSelector)
     assert field.config["translation_key"] == "anniv_type"
     assert field.config["options"] == list(ANNIV_TYPE)
+
+
+async def test_옵션_화면의_기념일_종류도_번역되는_선택지이고_저장된_값이_기본값이다(hass):
+    # Given 생일로 저장된 항목
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        unique_id="mom",
+        data={
+            "anniv_name": "엄마 생일",
+            "anniv_uid": "mom",
+            "anniv_date": "1990-03-10",
+            CONF_TYPE: "birth",
+            "lunar": False,
+            "intercalation": False,
+        },
+    )
+    entry.add_to_hass(hass)
+    # When 옵션 화면을 열면
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    # Then
+    key, field = next((k, v) for k, v in result["data_schema"].schema.items() if k == CONF_TYPE)
+    assert isinstance(field, selector.SelectSelector)
+    assert field.config["translation_key"] == "anniv_type"
+    assert key.default() == "birth"
