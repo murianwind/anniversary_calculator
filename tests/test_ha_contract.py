@@ -2,9 +2,12 @@
 import json
 from pathlib import Path
 
+from homeassistant import config_entries
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.helpers import selector
 
 from custom_components.anniversary_calculator import config_flow
+from custom_components.anniversary_calculator.const import ANNIV_TYPE, CONF_TYPE, DOMAIN
 from custom_components.anniversary_calculator.sensor import AnniversarySensor
 
 TRANSLATIONS = Path(config_flow.__file__).parent / "translations"
@@ -41,3 +44,25 @@ def test_영어_번역_파일은_한국어와_같은_키를_가진다():
     en = json.loads((TRANSLATIONS / "en.json").read_text(encoding="utf-8"))
     # Then 같은 키 구조다
     assert _key_paths(en) == _key_paths(ko)
+
+
+def test_기념일_종류_선택지는_두_언어_번역_파일에_모두_있다():
+    # Given 기념일 종류 키
+    for lang in ("ko", "en"):
+        # When 번역 파일의 선택지 문구를 읽으면
+        data = json.loads((TRANSLATIONS / f"{lang}.json").read_text(encoding="utf-8"))
+        options = data["selector"]["anniv_type"]["options"]
+        # Then 키가 같다
+        assert set(options) == set(ANNIV_TYPE), lang
+
+
+async def test_등록_화면의_기념일_종류는_번역되는_선택지로_보여준다(hass):
+    # When 등록 화면을 열면
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    # Then 기념일 종류는 번역 키를 쓰는 선택지다
+    field = next(v for k, v in result["data_schema"].schema.items() if k == CONF_TYPE)
+    assert isinstance(field, selector.SelectSelector)
+    assert field.config["translation_key"] == "anniv_type"
+    assert field.config["options"] == list(ANNIV_TYPE)

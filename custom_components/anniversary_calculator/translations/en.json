@@ -36,5 +36,16 @@
         "error": {
             "invalid_date": "This date does not exist. Enter a real date as YYYY-MM-DD or MM-DD. A lunar date must exist in that year's lunar calendar, and a leap month must exist in that year."
         }
+    },
+    "selector": {
+        "anniv_type": {
+            "options": {
+                "anniversary": "Anniversary",
+                "birth": "Birthday",
+                "memorial": "Memorial day",
+                "wedding": "Wedding anniversary",
+                "etc": "Other"
+            }
+        }
     }
 }
