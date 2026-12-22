@@ -5,7 +5,8 @@
             "already_configured": "An anniversary with this unique ID is already registered."
         },
         "error": {
-            "invalid_date": "This date does not exist. Enter a real date as YYYY-MM-DD or MM-DD. A lunar date must exist in that year's lunar calendar, and a leap month must exist in that year."
+            "invalid_date": "This date does not exist. Enter a real date as YYYY-MM-DD or MM-DD. A lunar date must exist in that year's lunar calendar, and a leap month must exist in that year.",
+            "future_date": "Future dates cannot be registered. Enter today or an earlier date. A lunar date is checked by its solar date."
         },
         "step": {
             "user": {
@@ -34,7 +35,8 @@
             }
         },
         "error": {
-            "invalid_date": "This date does not exist. Enter a real date as YYYY-MM-DD or MM-DD. A lunar date must exist in that year's lunar calendar, and a leap month must exist in that year."
+            "invalid_date": "This date does not exist. Enter a real date as YYYY-MM-DD or MM-DD. A lunar date must exist in that year's lunar calendar, and a leap month must exist in that year.",
+            "future_date": "Future dates cannot be registered. Enter today or an earlier date. A lunar date is checked by its solar date."
         }
     },
     "selector": {

@@ -80,6 +80,18 @@ def parse_anniversary_date(
     return (ymd, mmdd) if valid else None
 
 
+def is_future_date(ymd: YMD, mmdd: bool, lunar: bool, intercalation: bool, today: date) -> bool:
+    """입력한 날짜의 첫날(양력)이 오늘보다 뒤인지.
+
+    연도 없는 MM-DD는 해마다 돌아오는 날이라 미래로 보지 않는다. 이미 검증을
+    통과한(실제로 있는) 날짜만 넘긴다.
+    """
+    if mmdd:
+        return False
+    first = _lunar_to_solar(*ymd, intercalation) if lunar else date(*ymd)
+    return first is not None and first > today
+
+
 def _is_solar_date(ymd: YMD) -> bool:
     try:
         date(*ymd)
