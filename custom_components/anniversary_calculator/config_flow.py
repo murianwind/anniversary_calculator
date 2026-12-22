@@ -35,11 +35,21 @@ def _is_valid_date(user_input: dict) -> bool:
     )
 
 
+def _type_selector() -> selector.SelectSelector:
+    """기념일 종류 선택지. 문구는 번역 파일의 selector.anniv_type에서 가져온다."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=list(ANNIV_TYPE),
+            translation_key="anniv_type",
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
 class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Anniversary Calculator."""
 
     VERSION = 2
-    CONNECTION_CLASS = config_entries.CONN_CLASS_ASSUMED
 
     @staticmethod
     @callback
@@ -47,7 +57,7 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Create the options flow."""
-        return AnniversaryOptionsFlowHandler(config_entry)
+        return AnniversaryOptionsFlowHandler()
 
     async def async_step_user(self, user_input=None):
         """Handle the initial step."""
@@ -76,7 +86,7 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_NAME): str,
                 vol.Required(CONF_UID): str,
                 vol.Required(CONF_DATE): str,
-                vol.Required(CONF_TYPE, default="anniversary"): vol.In(ANNIV_TYPE),
+                vol.Required(CONF_TYPE, default="anniversary"): _type_selector(),
                 vol.Optional(CONF_LUNAR, default=False): selector.BooleanSelector(
                     selector.BooleanSelectorConfig()
                 ),
@@ -93,10 +103,6 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
     """Handle options flow for Anniversary Calculator."""
-
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow."""
-        super().__init__()
 
     async def async_step_init(self, user_input=None):
         """Manage the options."""
@@ -119,7 +125,7 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
             {
                 vol.Required(CONF_NAME, default=data.get(CONF_NAME)): str,
                 vol.Required(CONF_DATE, default=data.get(CONF_DATE)): str,
-                vol.Required(CONF_TYPE, default=data.get(CONF_TYPE, "anniversary")): vol.In(ANNIV_TYPE),
+                vol.Required(CONF_TYPE, default=data.get(CONF_TYPE, "anniversary")): _type_selector(),
                 vol.Optional(CONF_LUNAR, default=data.get(CONF_LUNAR, False)): selector.BooleanSelector(
                     selector.BooleanSelectorConfig()
                 ),
