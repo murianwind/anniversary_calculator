@@ -68,7 +68,7 @@ def _detail_fields(data: dict) -> dict:
     """등록 화면과 옵션 화면이 같이 쓰는 종류·음력·세는 나이 입력칸. data 값이 기본값."""
     return {
         vol.Required(CONF_TYPE, default=data.get(CONF_TYPE, "anniversary")): _dropdown(
-            tuple(ANNIV_TYPE), "anniv_type"
+            ANNIV_TYPE, "anniv_type"
         ),
         vol.Optional(CONF_LUNAR, default=data.get(CONF_LUNAR, False)): selector.BooleanSelector(),
         vol.Optional(CONF_INTERCAL, default=data.get(CONF_INTERCAL, False)): selector.BooleanSelector(),

@@ -20,10 +20,5 @@ AGE_BASIS = (AGE_BASIS_NEW_YEAR, AGE_BASIS_SEOLLAL)
 
 INTERCALATION = ' (윤달)'
 
-ANNIV_TYPE = {
-    'anniversary': '기념일',
-    'birth': '생일',
-    'memorial': '기일',
-    'wedding': '결혼기념일',
-    'etc': '기타'
-}
+# 기념일 종류 키. 화면 문구는 번역 파일의 selector.anniv_type에서만 관리한다.
+ANNIV_TYPE = ('anniversary', 'birth', 'memorial', 'wedding', 'etc')

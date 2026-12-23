@@ -27,7 +27,7 @@
 - 우측 상단 메뉴 버튼 클릭 후 Custom repositories 선택
 - Add Custom Repository URL 에 `https://github.com/Murianwind/anniversary_calculator` 입력, \
   Category에 `Integration` 선택 후 ADD
-- HACS > Integrations 메뉴에서 우측 하단 + 버튼 누르고 `[KR] Anniversary Calculator Sensor` 검색하여 설치
+- HACS > Integrations 메뉴에서 우측 하단 + 버튼 누르고 `Anniversary Calculator Sensor` 검색하여 설치
 - Home Assistant 를 재시작합니다.
 
 ### 직접 설치
