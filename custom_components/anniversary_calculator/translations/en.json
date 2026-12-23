@@ -17,9 +17,15 @@
                     "anniv_date": "Date (YYYY-MM-DD or MM-DD)",
                     "anniv_type": "Anniversary type",
                     "lunar": "Lunar calendar",
-                    "intercalation": "Leap month",
-                    "show_korean_age": "Show Korean counting age (birthdays only)",
-                    "korean_age_basis": "Counting age changes on (birthdays only)"
+                    "intercalation": "Leap month"
+                }
+            },
+            "age": {
+                "title": "Korean counting age",
+                "description": "These settings apply to birthdays only.",
+                "data": {
+                    "show_korean_age": "Show Korean counting age",
+                    "korean_age_basis": "Counting age changes on"
                 }
             }
         }
@@ -32,9 +38,15 @@
                     "anniv_date": "Date (YYYY-MM-DD or MM-DD)",
                     "anniv_type": "Anniversary type",
                     "lunar": "Lunar calendar",
-                    "intercalation": "Leap month",
-                    "show_korean_age": "Show Korean counting age (birthdays only)",
-                    "korean_age_basis": "Counting age changes on (birthdays only)"
+                    "intercalation": "Leap month"
+                }
+            },
+            "age": {
+                "title": "Korean counting age",
+                "description": "These settings apply to birthdays only.",
+                "data": {
+                    "show_korean_age": "Show Korean counting age",
+                    "korean_age_basis": "Counting age changes on"
                 }
             }
         },

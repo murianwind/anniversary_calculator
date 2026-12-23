@@ -29,6 +29,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 _DATE_KEYS = (CONF_DATE, CONF_LUNAR, CONF_INTERCAL)
+_AGE_KEYS = (CONF_SHOW_AGE, CONF_AGE_BASIS)
 
 
 def _date_error(user_input: dict, saved: dict | None = None) -> str | None:
@@ -65,18 +66,31 @@ def _dropdown(options: tuple[str, ...], translation_key: str) -> selector.Select
 
 
 def _detail_fields(data: dict) -> dict:
-    """등록 화면과 옵션 화면이 같이 쓰는 종류·음력·세는 나이 입력칸. data 값이 기본값."""
+    """등록 화면과 옵션 화면이 같이 쓰는 종류·음력 입력칸. data 값이 기본값."""
     return {
         vol.Required(CONF_TYPE, default=data.get(CONF_TYPE, "anniversary")): _dropdown(
             ANNIV_TYPE, "anniv_type"
         ),
         vol.Optional(CONF_LUNAR, default=data.get(CONF_LUNAR, False)): selector.BooleanSelector(),
         vol.Optional(CONF_INTERCAL, default=data.get(CONF_INTERCAL, False)): selector.BooleanSelector(),
-        vol.Optional(CONF_SHOW_AGE, default=data.get(CONF_SHOW_AGE, True)): selector.BooleanSelector(),
-        vol.Required(
-            CONF_AGE_BASIS, default=data.get(CONF_AGE_BASIS, AGE_BASIS_NEW_YEAR)
-        ): _dropdown(AGE_BASIS, "korean_age_basis"),
     }
+
+
+def _age_schema(data: dict) -> vol.Schema:
+    """생일에만 보여주는 세는 나이 화면. HA 화면은 같은 화면 안에서 칸을 숨길 수
+    없으므로, 첫 화면에서 종류를 생일로 고르면 이 화면을 이어서 보여준다."""
+    return vol.Schema(
+        {
+            vol.Optional(CONF_SHOW_AGE, default=data.get(CONF_SHOW_AGE, True)): selector.BooleanSelector(),
+            vol.Required(
+                CONF_AGE_BASIS, default=data.get(CONF_AGE_BASIS, AGE_BASIS_NEW_YEAR)
+            ): _dropdown(AGE_BASIS, "korean_age_basis"),
+        }
+    )
+
+
+def _is_birth(data: dict) -> bool:
+    return data.get(CONF_TYPE) == "birth"
 
 
 class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -108,9 +122,20 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
 
                 _LOGGER.debug("unique_id: %s, title: %s", unique_id, name)
+                self._data = user_input
+                if _is_birth(user_input):
+                    return await self.async_step_age()
                 return self.async_create_entry(title=name, data=user_input)
 
         return self._show_user_form(errors)
+
+    async def async_step_age(self, user_input=None):
+        """생일이면 세는 나이 표시와 기준을 고른다."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title=self._data[CONF_NAME], data=self._data | user_input
+            )
+        return self.async_show_form(step_id="age", data_schema=_age_schema({}))
 
     @callback
     def _show_user_form(self, errors: dict | None = None):
@@ -134,19 +159,19 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         """Manage the options."""
         errors: dict[str, str] = {}
+        saved = get_entry_config(self.config_entry)
 
         if user_input is not None:
-            if error := _date_error(user_input, get_entry_config(self.config_entry)):
+            if error := _date_error(user_input, saved):
                 errors[CONF_DATE] = error
             else:
-                # 제목과 옵션을 한 번에 고쳐 업데이트 리스너(다시 불러오기)가 한 번만 돌게 한다.
-                # 아래 async_create_entry가 저장할 옵션은 이미 같은 값이라 리스너를 다시 부르지 않는다.
-                self.hass.config_entries.async_update_entry(
-                    self.config_entry, title=user_input[CONF_NAME], options=user_input
-                )
-                return self.async_create_entry(title="", data=user_input)
+                # 생일이 아니어도 예전 세는 나이 설정은 남겨, 다시 생일로 바꿀 때 기본값으로 쓴다.
+                self._options = user_input | {k: saved[k] for k in _AGE_KEYS if k in saved}
+                if _is_birth(user_input):
+                    return await self.async_step_age()
+                return self._save()
 
-        data = user_input if user_input is not None else get_entry_config(self.config_entry)
+        data = user_input if user_input is not None else saved
 
         schema = vol.Schema(
             {
@@ -157,3 +182,18 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
         )
 
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    async def async_step_age(self, user_input=None):
+        """생일이면 세는 나이 표시와 기준을 고른다. 저장된 값이 기본값."""
+        if user_input is not None:
+            self._options |= user_input
+            return self._save()
+        return self.async_show_form(step_id="age", data_schema=_age_schema(self._options))
+
+    def _save(self):
+        # 제목과 옵션을 한 번에 고쳐 업데이트 리스너(다시 불러오기)가 한 번만 돌게 한다.
+        # 아래 async_create_entry가 저장할 옵션은 이미 같은 값이라 리스너를 다시 부르지 않는다.
+        self.hass.config_entries.async_update_entry(
+            self.config_entry, title=self._options[CONF_NAME], options=self._options
+        )
+        return self.async_create_entry(title="", data=self._options)
