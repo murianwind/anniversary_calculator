@@ -14,13 +14,6 @@
 - 생일은 세는 나이를 알려줍니다. 표시 여부와 기준일(새해 첫날/설날)을 고를 수 있습니다.
 - [Lovelace UI 커스텀 카드](https://github.com/Murianwind/anniversary-lovelace-card)를 이용할 수 있습니다.
 
-## Version history
-| Version | Date        |               |
-| :-----: | :---------: | ------------- |
-| v2.0.2  | 2024.05.18  | Options Flow 검증 추가, __init__ 구조 개선 및 버그 수정 |
-| v2.0.1  | 2024.05.18  | Unique ID 입력 필드 추가 및 타이머 로직 안정화 |
-| v2.0    | 2024.04.12  | 통합구성요소(Config Flow) 지원 |
-
 ## Installation
 
 ### _My Home Assistant_ HACS로 설치
