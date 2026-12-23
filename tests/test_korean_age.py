@@ -38,6 +38,18 @@ def test_설날_기준은_음력_1월_1일에_한_살_늘어난다(today, expect
 
 
 @pytest.mark.parametrize(
+    ("today", "expected"),
+    [(date(2027, 2, 6), 42), (date(2027, 2, 7), 43)],
+    ids=["설_전날", "설날"],
+)
+def test_음력_생일도_설날에_한_살_늘어난다(today, expected):
+    # Given 음력 1985-12-20생
+    anniv = Anniversary(date(1985, 12, 20), lunar=True)
+    # When / Then
+    assert korean_age(anniv, today, age_basis="seollal") == expected
+
+
+@pytest.mark.parametrize(
     ("basis", "expected"), [("new_year", 15), ("seollal", 16)]
 )
 def test_설_전에_태어나면_설날_기준의_출생_연도는_전_해다(basis, expected):
@@ -61,7 +73,7 @@ def test_세는_나이는_다가올_생일의_횟수와_따로_센다():
     # Given 2012-04-16생, 새해 첫날이 지나고 생일 전
     # When
     _, attrs = build_state(SPRING_BIRTHDAY, "birth", date(2027, 1, 1))
-    # Then 15번째(만 나이)이고 세는 나이는 16
+    # Then 15번째 생일을 앞두었고(오늘 만 14세) 세는 나이는 16
     assert (attrs["upcoming_count"], attrs["korean_age"]) == (15, 16)
 
 

@@ -193,3 +193,17 @@ async def test_옵션에서_바꾼_세는_나이_설정이_센서에_반영된�
         await hass.async_block_till_done()
         # Then
         assert hass.states.get("sensor.mom").attributes["korean_age"] == expected
+
+
+async def test_옵션_화면을_다시_열면_저장한_세는_나이_설정이_기본값이다(hass):
+    # Given 설날 기준, 표시 끔으로 저장한 항목
+    saved = {CONF_AGE_BASIS: "seollal", CONF_SHOW_AGE: False}
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=2, unique_id="mom", data=user_input("1990-03-10"), options=saved
+    )
+    entry.add_to_hass(hass)
+    # When
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    # Then
+    defaults = field_defaults(result)
+    assert {key: defaults[key] for key in saved} == saved
