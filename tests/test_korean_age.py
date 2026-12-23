@@ -121,9 +121,12 @@ def test_음력_생일의_만_나이는_양력_생년월일로_센다(today, exp
 
 
 @pytest.mark.parametrize(
-    ("today", "expected"), [(date(2027, 2, 27), 26), (date(2027, 2, 28), 27)]
+    ("today", "expected"),
+    [(date(2027, 2, 28), 26), (date(2027, 3, 1), 27), (date(2028, 2, 29), 28)],
+    ids=["평년_2월_28일", "평년_3월_1일", "윤년_2월_29일"],
 )
-def test_2월_29일생은_평년에_2월_28일_생일로_센다(today, expected):
+def test_2월_29일생의_만_나이는_평년에_3월_1일부터_늘어난다(today, expected):
+    # 민법 제160조: 해당일이 없는 달은 그 말일(2월 28일)로 기간이 끝난다.
     assert international_age(Anniversary(date(2000, 2, 29)), today) == expected
 
 

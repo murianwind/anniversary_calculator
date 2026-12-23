@@ -300,11 +300,12 @@ def international_age(anniv: Anniversary, today: date) -> int | None:
     """오늘의 만 나이. 첫날을 양력으로 바꿀 수 없으면 None.
 
     법적 만 나이는 양력 생년월일 기준이라 음력으로 등록해도 양력으로 바꾼 첫날로 센다.
+    2월 29일생은 평년에 3월 1일부터 한 살 는다(기념일 D-Day의 2월 28일과 다르다).
     """
     origin = _origin(anniv, today)
     if origin is None:
         return None
-    before_birthday = today < _solar_in_year(origin, today.year)
+    before_birthday = (today.month, today.day) < (origin.month, origin.day)
     return today.year - origin.year - before_birthday
 
 
