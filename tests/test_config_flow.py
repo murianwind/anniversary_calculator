@@ -289,3 +289,19 @@ async def test_옵션에서_생일이_아니면_바로_저장하고_예전_세�
     # Then 바로 저장되고, 다시 생일로 바꿀 때 쓸 세는 나이 설정은 그대로다
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == options | {CONF_TYPE: "etc"} | saved
+
+
+async def test_세는_나이_화면에서_끊긴_뒤에도_같은_고유_ID로_다시_등록하고_항목은_하나만_생긴다(hass):
+    # Given 생일 첫 화면을 제출하고 세는 나이 화면에서 멈춘 흐름
+    first = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    first = await hass.config_entries.flow.async_configure(first["flow_id"], user_input("1990-03-10"))
+    assert first["step_id"] == "age"
+    # When 같은 고유 ID로 새로 등록하면
+    second = await submit_user_step(hass, user_input("1990-03-10"))
+    # Then 막히지 않고 항목을 만든다
+    assert second["type"] is FlowResultType.CREATE_ENTRY
+    # And 멈춰 있던 흐름은 끝나서 이어서 저장할 수 없고 항목은 하나뿐이다
+    assert first["flow_id"] not in {flow["flow_id"] for flow in hass.config_entries.flow.async_progress()}
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1

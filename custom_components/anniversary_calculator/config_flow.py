@@ -118,7 +118,10 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 unique_id: str = user_input[CONF_UID]
 
                 # 사용자가 입력한 고유 ID 중복 검사
-                await self.async_set_unique_id(unique_id)
+                # 생일은 세는 나이 화면을 거치므로, 그 화면에서 끊긴 흐름이 남아 있어도
+                # 같은 고유 ID로 다시 등록할 수 있게 진행 중인 흐름으로 막지 않는다.
+                # 한쪽이 항목을 만들면 HA가 같은 고유 ID로 진행 중인 다른 흐름을 끝낸다.
+                await self.async_set_unique_id(unique_id, raise_on_progress=False)
                 self._abort_if_unique_id_configured()
 
                 _LOGGER.debug("unique_id: %s, title: %s", unique_id, name)
