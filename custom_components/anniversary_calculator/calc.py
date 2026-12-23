@@ -296,6 +296,18 @@ def korean_age(anniv: Anniversary, today: date, basis: str) -> int | None:
     return _lunar_year(today) - birth_year + 1
 
 
+def international_age(anniv: Anniversary, today: date) -> int | None:
+    """오늘의 만 나이. 첫날을 양력으로 바꿀 수 없으면 None.
+
+    법적 만 나이는 양력 생년월일 기준이라 음력으로 등록해도 양력으로 바꾼 첫날로 센다.
+    """
+    origin = _origin(anniv, today)
+    if origin is None:
+        return None
+    before_birthday = today < _solar_in_year(origin, today.year)
+    return today.year - origin.year - before_birthday
+
+
 def _or_dash(value: int | None) -> int | str:
     return "-" if value is None else value
 
@@ -323,6 +335,7 @@ def build_state(
         solar_date = _solar_in_year(anniv.date, anniv.date.year)
         lunar_date = solar_to_lunar(solar_date)
 
+    is_birth = anniv_type == "birth" and not anniv.mmdd
     attributes = {
         "type": anniv_type,
         "solar_date": solar_date.isoformat(),
@@ -333,8 +346,11 @@ def build_state(
         "upcoming_date": upcoming,
         "korean_age": (
             _or_dash(korean_age(anniv, today, age_basis))
-            if show_age and anniv_type == "birth" and not anniv.mmdd and days is not None
+            if show_age and is_birth and days is not None
             else "-"
+        ),
+        "international_age": (
+            _or_dash(international_age(anniv, today)) if is_birth else "-"
         ),
         "is_lunar": anniv.lunar,
         "is_mmdd": anniv.mmdd,

@@ -66,6 +66,7 @@ def test_양력_생일의_속성을_만든다():
         "upcoming_count": 37,
         "upcoming_date": "2027-03-10",
         "korean_age": 37,
+        "international_age": 36,
         "is_lunar": False,
         "is_mmdd": False,
     }

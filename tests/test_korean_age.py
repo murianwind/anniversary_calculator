@@ -87,3 +87,50 @@ def test_연도_없는_생일은_설날_기준에서도_대시다():
     anniv = Anniversary(date(2026, 5, 5), mmdd=True)
     # When / Then
     assert korean_age(anniv, date(2026, 6, 1), age_basis="seollal") == "-"
+
+
+# --- 만 나이 -----------------------------------------------------------------
+
+def international_age(anniv, today, anniv_type="birth"):
+    _, attrs = build_state(anniv, anniv_type, today)
+    return attrs["international_age"]
+
+
+@pytest.mark.parametrize(
+    ("today", "expected"),
+    [(date(2027, 4, 15), 14), (date(2027, 4, 16), 15), (date(2027, 4, 17), 15)],
+    ids=["생일_전날", "생일", "생일_다음_날"],
+)
+def test_만_나이는_생일에_한_살_늘어난다(today, expected):
+    assert international_age(SPRING_BIRTHDAY, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "expected"),
+    [
+        (date(2026, 12, 23), 40),
+        (date(2027, 1, 27), 40),  # 음력 생일
+        (date(2027, 1, 29), 41),  # 양력 생년월일이 돌아온 날
+    ],
+)
+def test_음력_생일의_만_나이는_양력_생년월일로_센다(today, expected):
+    # Given 음력 1985-12-20(양력 1986-01-29)생
+    anniv = Anniversary(date(1985, 12, 20), lunar=True)
+    # When / Then
+    assert international_age(anniv, today) == expected
+
+
+@pytest.mark.parametrize(
+    ("today", "expected"), [(date(2027, 2, 27), 26), (date(2027, 2, 28), 27)]
+)
+def test_2월_29일생은_평년에_2월_28일_생일로_센다(today, expected):
+    assert international_age(Anniversary(date(2000, 2, 29)), today) == expected
+
+
+@pytest.mark.parametrize(
+    ("anniv", "anniv_type"),
+    [(SPRING_BIRTHDAY, "wedding"), (Anniversary(date(2026, 5, 5), mmdd=True), "birth")],
+    ids=["생일_아님", "연도_없음"],
+)
+def test_만_나이를_셀_수_없으면_대시다(anniv, anniv_type):
+    assert international_age(anniv, date(2026, 6, 1), anniv_type) == "-"
