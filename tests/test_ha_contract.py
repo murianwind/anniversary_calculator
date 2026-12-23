@@ -92,3 +92,20 @@ async def test_옵션_화면의_기념일_종류도_번역되는_선택지이고
     assert isinstance(field, selector.SelectSelector)
     assert field.config["translation_key"] == "anniv_type"
     assert key.default() == "birth"
+
+
+def test_기념일_종류는_키만_두고_문구는_번역_파일에서만_관리한다():
+    # Given / When 기념일 종류 상수
+    # Then 문구를 담지 않은 키 튜플이라 화면 문구와 따로 놀지 않는다(#34)
+    assert ANNIV_TYPE == ("anniversary", "birth", "memorial", "wedding", "etc")
+
+
+def test_README의_HACS_검색어는_hacs_json의_이름과_같다():
+    # Given hacs.json의 이름
+    root = Path(__file__).parent.parent
+    name = json.loads((root / "hacs.json").read_text(encoding="utf-8"))["name"]
+    # When README의 HACS 검색 안내를 읽으면
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    searched = [line for line in readme.splitlines() if "검색하여 설치" in line]
+    # Then 안내한 검색어가 hacs.json 이름 그대로다(#35)
+    assert searched and all(f"`{name}` 검색" in line for line in searched), searched
