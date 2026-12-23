@@ -18,7 +18,11 @@ from .const import (
     CONF_TYPE,
     CONF_LUNAR,
     CONF_INTERCAL,
+    CONF_SHOW_AGE,
+    CONF_AGE_BASIS,
     ANNIV_TYPE,
+    AGE_BASIS,
+    AGE_BASIS_NEW_YEAR,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,15 +53,30 @@ def _date_error(user_input: dict, saved: dict | None = None) -> str | None:
     return None
 
 
-def _type_selector() -> selector.SelectSelector:
-    """기념일 종류 선택지. 문구는 번역 파일의 selector.anniv_type에서 가져온다."""
+def _dropdown(options: tuple[str, ...], translation_key: str) -> selector.SelectSelector:
+    """번역되는 선택 목록. 문구는 번역 파일의 selector.<translation_key>에서 가져온다."""
     return selector.SelectSelector(
         selector.SelectSelectorConfig(
-            options=list(ANNIV_TYPE),
-            translation_key="anniv_type",
+            options=list(options),
+            translation_key=translation_key,
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
     )
+
+
+def _detail_fields(data: dict) -> dict:
+    """등록 화면과 옵션 화면이 같이 쓰는 종류·음력·세는 나이 입력칸. data 값이 기본값."""
+    return {
+        vol.Required(CONF_TYPE, default=data.get(CONF_TYPE, "anniversary")): _dropdown(
+            tuple(ANNIV_TYPE), "anniv_type"
+        ),
+        vol.Optional(CONF_LUNAR, default=data.get(CONF_LUNAR, False)): selector.BooleanSelector(),
+        vol.Optional(CONF_INTERCAL, default=data.get(CONF_INTERCAL, False)): selector.BooleanSelector(),
+        vol.Optional(CONF_SHOW_AGE, default=data.get(CONF_SHOW_AGE, True)): selector.BooleanSelector(),
+        vol.Required(
+            CONF_AGE_BASIS, default=data.get(CONF_AGE_BASIS, AGE_BASIS_NEW_YEAR)
+        ): _dropdown(AGE_BASIS, "korean_age_basis"),
+    }
 
 
 class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -100,13 +119,7 @@ class AnniversaryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_NAME): str,
                 vol.Required(CONF_UID): str,
                 vol.Required(CONF_DATE): str,
-                vol.Required(CONF_TYPE, default="anniversary"): _type_selector(),
-                vol.Optional(CONF_LUNAR, default=False): selector.BooleanSelector(
-                    selector.BooleanSelectorConfig()
-                ),
-                vol.Optional(CONF_INTERCAL, default=False): selector.BooleanSelector(
-                    selector.BooleanSelectorConfig()
-                ),
+                **_detail_fields({}),
             }
         )
 
@@ -139,13 +152,7 @@ class AnniversaryOptionsFlowHandler(config_entries.OptionsFlow):
             {
                 vol.Required(CONF_NAME, default=data.get(CONF_NAME)): str,
                 vol.Required(CONF_DATE, default=data.get(CONF_DATE)): str,
-                vol.Required(CONF_TYPE, default=data.get(CONF_TYPE, "anniversary")): _type_selector(),
-                vol.Optional(CONF_LUNAR, default=data.get(CONF_LUNAR, False)): selector.BooleanSelector(
-                    selector.BooleanSelectorConfig()
-                ),
-                vol.Optional(CONF_INTERCAL, default=data.get(CONF_INTERCAL, False)): selector.BooleanSelector(
-                    selector.BooleanSelectorConfig()
-                ),
+                **_detail_fields(data),
             }
         )
 

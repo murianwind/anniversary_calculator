@@ -3,15 +3,18 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.anniversary_calculator.const import (
+    CONF_AGE_BASIS,
     CONF_DATE,
     CONF_INTERCAL,
     CONF_LUNAR,
     CONF_NAME,
+    CONF_SHOW_AGE,
     CONF_TYPE,
     CONF_UID,
     DOMAIN,
@@ -154,3 +157,39 @@ async def test_HA_시간대의_오늘은_UTC로_어제여도_받는다(hass, fre
     result = await submit_user_step(hass, user_input("2026-12-15"))
     # Then
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+# --- 세는 나이 옵션 -----------------------------------------------------------
+
+def field_defaults(result):
+    return {key.schema: key.default() for key in result["data_schema"].schema if key.default is not vol.UNDEFINED}
+
+
+async def test_등록_화면의_세는_나이_기본값은_표시와_새해_첫날이다(hass):
+    # When
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    # Then
+    defaults = field_defaults(result)
+    assert (defaults[CONF_SHOW_AGE], defaults[CONF_AGE_BASIS]) == (True, "new_year")
+
+
+async def test_옵션에서_바꾼_세는_나이_설정이_센서에_반영된다(hass, freezer):
+    # Given 2012-01-10생(음력 2011년), 오늘 2026-06-01, 옵션이 없던 기존 항목
+    await hass.config.async_set_time_zone("Asia/Seoul")
+    freezer.move_to(datetime(2026, 6, 1, 9, 0, tzinfo=ZoneInfo("Asia/Seoul")))
+    entry = MockConfigEntry(domain=DOMAIN, version=2, unique_id="mom", data=user_input("2012-01-10"))
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.mom").attributes["korean_age"] == 15
+
+    options = {k: v for k, v in user_input("2012-01-10").items() if k != CONF_UID}
+    for changed, expected in (({CONF_AGE_BASIS: "seollal"}, 16), ({CONF_SHOW_AGE: False}, "-")):
+        # When 옵션을 저장하면
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(result["flow_id"], options | changed)
+        await hass.async_block_till_done()
+        # Then
+        assert hass.states.get("sensor.mom").attributes["korean_age"] == expected

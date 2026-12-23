@@ -17,7 +17,9 @@
                     "anniv_date": "Date (YYYY-MM-DD or MM-DD)",
                     "anniv_type": "Anniversary type",
                     "lunar": "Lunar calendar",
-                    "intercalation": "Leap month"
+                    "intercalation": "Leap month",
+                    "show_korean_age": "Show Korean counting age (birthdays only)",
+                    "korean_age_basis": "Counting age changes on (birthdays only)"
                 }
             }
         }
@@ -30,7 +32,9 @@
                     "anniv_date": "Date (YYYY-MM-DD or MM-DD)",
                     "anniv_type": "Anniversary type",
                     "lunar": "Lunar calendar",
-                    "intercalation": "Leap month"
+                    "intercalation": "Leap month",
+                    "show_korean_age": "Show Korean counting age (birthdays only)",
+                    "korean_age_basis": "Counting age changes on (birthdays only)"
                 }
             }
         },
@@ -47,6 +51,12 @@
                 "memorial": "Memorial day",
                 "wedding": "Wedding anniversary",
                 "etc": "Other"
+            }
+        },
+        "korean_age_basis": {
+            "options": {
+                "new_year": "New Year's Day (January 1)",
+                "seollal": "Seollal (lunar January 1)"
             }
         }
     }
