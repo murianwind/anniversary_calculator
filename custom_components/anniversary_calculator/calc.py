@@ -133,6 +133,18 @@ def solar_to_lunar(solar_date: date) -> str:
     return calendar.LunarIsoFormat().replace(" Intercalation", INTERCALATION)
 
 
+def _upcoming_lunar(solar_date: date) -> str:
+    """다가올 기념일 날짜의 음력 ISO 문자열(윤달이면 표시). 변환 범위 밖이면 '-'.
+
+    음력 30일이 없는 해에 29일로 보정했으면 보정한 날짜가 나온다. 입력한 원래 음력
+    날짜(lunar_date)와 달라질 수 있으므로 카드는 이 값으로 그해 실제 날짜를 보여준다.
+    """
+    calendar = KoreanLunarCalendar()
+    if not calendar.setSolarDate(solar_date.year, solar_date.month, solar_date.day):
+        return "-"
+    return calendar.LunarIsoFormat().replace(" Intercalation", INTERCALATION)
+
+
 def _lunar_to_solar(year: int, month: int, day: int, intercalation: bool) -> date | None:
     """음력 날짜를 양력으로. 없는 날짜이거나 변환 범위 밖이면 None."""
     calendar = KoreanLunarCalendar()
@@ -324,6 +336,7 @@ def build_state(
     """센서 상태(D-Day)와 속성을 만든다. 다가올 날짜를 구할 수 없으면 상태는 None."""
     result = d_day(anniv, today)
     days, upcoming = result if result else (None, "-")
+    upcoming_lunar = _upcoming_lunar(date.fromisoformat(upcoming)) if result else "-"
     count = upcoming_count(anniv, today)
 
     if anniv.lunar:
@@ -345,6 +358,7 @@ def build_state(
         "past_days": "-" if anniv.mmdd else _or_dash(past_days(anniv, today)),
         "upcoming_count": "-" if anniv.mmdd else _or_dash(count),
         "upcoming_date": upcoming,
+        "upcoming_lunar_date": upcoming_lunar,
         "korean_age": (
             _or_dash(korean_age(anniv, today, age_basis))
             if show_age and is_birth and days is not None
