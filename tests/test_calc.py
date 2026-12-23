@@ -66,6 +66,7 @@ def test_양력_생일의_속성을_만든다():
         "upcoming_count": 37,
         "upcoming_date": "2027-03-10",
         "korean_age": 37,
+        "international_age": 36,
         "is_lunar": False,
         "is_mmdd": False,
     }
@@ -520,20 +521,6 @@ def test_작년_음력_연도의_기념일이_남았으면_그_음력_연도로_
     # Then 40번째(음력 2025 - 1985)
     assert attrs["upcoming_date"] == "2026-02-07"
     assert attrs["upcoming_count"] == 40
-
-
-@pytest.mark.parametrize(
-    ("today", "expected"),
-    [(date(2026, 1, 10), 40), (date(2026, 3, 1), 41)],
-    ids=["작년_음력_생일이_남음", "올해_음력_생일이_다음_양력_해"],
-)
-def test_음력_연말_생일의_한국_나이는_다가올_생일의_음력_연도로_센다(today, expected):
-    # Given 음력 1985-12-20 생일
-    # When
-    _, attrs = build_state(LUNAR_YEAR_END, "birth", today)
-    # Then 한국 나이는 다가올 기념일 횟수와 같다
-    assert attrs["korean_age"] == expected
-    assert attrs["korean_age"] == attrs["upcoming_count"]
 
 
 def test_음력_연말_기념일_당일은_D_0이고_다음_날은_다음_기념일로_넘어간다():

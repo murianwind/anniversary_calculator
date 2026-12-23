@@ -10,6 +10,13 @@ CONF_DATE = 'anniv_date'
 CONF_TYPE = 'anniv_type'
 CONF_LUNAR = 'lunar'
 CONF_INTERCAL = 'intercalation'
+CONF_SHOW_AGE = 'show_korean_age'
+CONF_AGE_BASIS = 'korean_age_basis'
+
+# 세는 나이가 늘어나는 날: 새해 첫날(양력 1월 1일) 또는 설날(음력 1월 1일)
+AGE_BASIS_NEW_YEAR = 'new_year'
+AGE_BASIS_SEOLLAL = 'seollal'
+AGE_BASIS = (AGE_BASIS_NEW_YEAR, AGE_BASIS_SEOLLAL)
 
 INTERCALATION = ' (윤달)'
 

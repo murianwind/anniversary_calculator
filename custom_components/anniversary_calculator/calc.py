@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from korean_lunar_calendar import KoreanLunarCalendar
 
-from .const import INTERCALATION
+from .const import AGE_BASIS_NEW_YEAR, AGE_BASIS_SEOLLAL, INTERCALATION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -278,12 +278,48 @@ def d_day(anniv: Anniversary, today: date) -> tuple[int, str] | None:
     return (upcoming.date - today).days, upcoming.date.strftime("%Y-%m-%d")
 
 
+def _lunar_year(solar_date: date) -> int:
+    return int(solar_to_lunar(solar_date)[:4])
+
+
+def korean_age(anniv: Anniversary, today: date, basis: str) -> int | None:
+    """오늘의 세는 나이(기준 연도 - 출생 연도 + 1). 첫날을 양력으로 바꿀 수 없으면 None.
+
+    설날 기준이면 두 연도를 음력으로, 새해 첫날 기준이면 양력으로 센다.
+    """
+    origin = _origin(anniv, today)
+    if origin is None:
+        return None
+    if basis != AGE_BASIS_SEOLLAL:
+        return today.year - origin.year + 1
+    birth_year = anniv.date.year if anniv.lunar else _lunar_year(origin)
+    return _lunar_year(today) - birth_year + 1
+
+
+def international_age(anniv: Anniversary, today: date) -> int | None:
+    """오늘의 만 나이. 첫날을 양력으로 바꿀 수 없으면 None.
+
+    법적 만 나이는 양력 생년월일 기준이라 음력으로 등록해도 양력으로 바꾼 첫날로 센다.
+    2월 29일생은 평년에 3월 1일부터 한 살 는다(기념일 D-Day의 2월 28일과 다르다).
+    """
+    origin = _origin(anniv, today)
+    if origin is None:
+        return None
+    before_birthday = (today.month, today.day) < (origin.month, origin.day)
+    return today.year - origin.year - before_birthday
+
+
 def _or_dash(value: int | None) -> int | str:
     return "-" if value is None else value
 
 
 def build_state(
-    anniv: Anniversary, anniv_type: str, today: date
+    anniv: Anniversary,
+    anniv_type: str,
+    today: date,
+    *,
+    show_age: bool = True,
+    age_basis: str = AGE_BASIS_NEW_YEAR,
 ) -> tuple[int | None, dict]:
     """센서 상태(D-Day)와 속성을 만든다. 다가올 날짜를 구할 수 없으면 상태는 None."""
     result = d_day(anniv, today)
@@ -300,6 +336,7 @@ def build_state(
         solar_date = _solar_in_year(anniv.date, anniv.date.year)
         lunar_date = solar_to_lunar(solar_date)
 
+    is_birth = anniv_type == "birth" and not anniv.mmdd
     attributes = {
         "type": anniv_type,
         "solar_date": solar_date.isoformat(),
@@ -308,11 +345,13 @@ def build_state(
         "past_days": "-" if anniv.mmdd else _or_dash(past_days(anniv, today)),
         "upcoming_count": "-" if anniv.mmdd else _or_dash(count),
         "upcoming_date": upcoming,
-        # 다가올 생일 기준 한국 나이는 다가올 생일이 몇 번째인지와 같다.
         "korean_age": (
-            "-"
-            if anniv.mmdd or anniv_type != "birth" or days is None
-            else _or_dash(count)
+            _or_dash(korean_age(anniv, today, age_basis))
+            if show_age and is_birth and days is not None
+            else "-"
+        ),
+        "international_age": (
+            _or_dash(international_age(anniv, today)) if is_birth else "-"
         ),
         "is_lunar": anniv.lunar,
         "is_mmdd": anniv.mmdd,

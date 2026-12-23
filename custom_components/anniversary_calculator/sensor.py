@@ -23,6 +23,9 @@ from .const import (
     CONF_TYPE,
     CONF_LUNAR,
     CONF_INTERCAL,
+    CONF_SHOW_AGE,
+    CONF_AGE_BASIS,
+    AGE_BASIS_NEW_YEAR,
     MODEL,
     MANUFACT,
     ATTRIBUTION,
@@ -73,6 +76,8 @@ class AnniversarySensor(SensorEntity):
         self._type = config.get(CONF_TYPE)
         self._unique_id = config.get(CONF_UID)
         self._mmdd = is_mmdd
+        self._show_age = config.get(CONF_SHOW_AGE, True)
+        self._age_basis = config.get(CONF_AGE_BASIS, AGE_BASIS_NEW_YEAR)
         self.entity_id = f"sensor.{slugify(self._unique_id)}"
         self._attr_native_value = None
         self._attribute: dict = {}
@@ -139,7 +144,9 @@ class AnniversarySensor(SensorEntity):
         anniv = Anniversary(
             anniv_date, bool(self._lunar), bool(self._intercalation), self._mmdd
         )
-        self._attr_native_value, self._attribute = build_state(anniv, self._type, today)
+        self._attr_native_value, self._attribute = build_state(
+            anniv, self._type, today, show_age=self._show_age, age_basis=self._age_basis
+        )
 
     @callback
     def point_in_time_listener(self, _time_date) -> None:
