@@ -218,6 +218,9 @@ async def change_options(hass, entry, **changes):
     options = {k: v for k, v in entry.data.items() if k != CONF_UID}
     options.update(changes)
     result = await hass.config_entries.options.async_configure(result["flow_id"], options)
+    if result.get("step_id") == "age":
+        # 생일이면 이어지는 세는 나이 화면은 저장된 값(기본값) 그대로 제출한다.
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     await hass.async_block_till_done()
     return result
 

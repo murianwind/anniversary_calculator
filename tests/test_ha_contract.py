@@ -109,3 +109,14 @@ def test_README의_HACS_검색어는_hacs_json의_이름과_같다():
     searched = [line for line in readme.splitlines() if "검색하여 설치" in line]
     # Then 안내한 검색어가 hacs.json 이름 그대로다(#35)
     assert searched and all(f"`{name}` 검색" in line for line in searched), searched
+
+
+def test_세는_나이_문구는_생일에만_나오는_세는_나이_화면에_있다():
+    for lang in ("ko", "en"):
+        # Given / When 번역 파일
+        data = json.loads((TRANSLATIONS / f"{lang}.json").read_text(encoding="utf-8"))
+        first = (data["config"]["step"]["user"]["data"], data["options"]["step"]["init"]["data"])
+        age = (data["config"]["step"]["age"]["data"], data["options"]["step"]["age"]["data"])
+        # Then 첫 화면에는 없고 세는 나이 화면에만 있다
+        assert all("show_korean_age" not in step and "korean_age_basis" not in step for step in first), lang
+        assert all(set(step) == {"show_korean_age", "korean_age_basis"} for step in age), lang

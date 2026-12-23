@@ -33,10 +33,22 @@ def user_input(date_str, *, lunar=False, intercal=False):
 
 
 async def submit_user_step(hass, data):
+    """첫 화면을 제출한다. 생일이라 세는 나이 화면이 이어지면 기본값으로 제출한다."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
-    return await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    if result.get("step_id") == "age":
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    return result
+
+
+async def submit_options(hass, flow_id, data, age=None):
+    """옵션 첫 화면을 제출한다. 세는 나이 화면이 이어지면 age(없으면 기본값)로 제출한다."""
+    result = await hass.config_entries.options.async_configure(flow_id, data)
+    if result.get("step_id") == "age":
+        result = await hass.config_entries.options.async_configure(flow_id, age or {})
+    return result
 
 
 @pytest.mark.parametrize(
@@ -83,7 +95,7 @@ async def test_옵션에서도_같은_기준으로_날짜를_검증한다(hass):
     assert result["errors"] == {CONF_DATE: "invalid_date"}
     # When 음력으로 바꾸면 있는 날짜
     options[CONF_LUNAR] = True
-    result = await hass.config_entries.options.async_configure(result["flow_id"], options)
+    result = await submit_options(hass, result["flow_id"], options)
     # Then
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
@@ -144,7 +156,7 @@ async def test_이미_저장된_미래_날짜_항목은_날짜를_그대로_두�
     options = {k: v for k, v in user_input("2030-01-01").items() if k != CONF_UID}
     options[CONF_NAME] = "새 이름"
     # When 이름만 바꾸면
-    result = await hass.config_entries.options.async_configure(result["flow_id"], options)
+    result = await submit_options(hass, result["flow_id"], options)
     # Then 저장된다
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
@@ -165,16 +177,6 @@ def field_defaults(result):
     return {key.schema: key.default() for key in result["data_schema"].schema if key.default is not vol.UNDEFINED}
 
 
-async def test_등록_화면의_세는_나이_기본값은_표시와_새해_첫날이다(hass):
-    # When
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER}
-    )
-    # Then
-    defaults = field_defaults(result)
-    assert (defaults[CONF_SHOW_AGE], defaults[CONF_AGE_BASIS]) == (True, "new_year")
-
-
 async def test_옵션에서_바꾼_세는_나이_설정이_센서에_반영된다(hass, freezer):
     # Given 2012-01-10생(음력 2011년), 오늘 2026-06-01, 옵션이 없던 기존 항목
     await hass.config.async_set_time_zone("Asia/Seoul")
@@ -189,21 +191,117 @@ async def test_옵션에서_바꾼_세는_나이_설정이_센서에_반영된�
     for changed, expected in (({CONF_AGE_BASIS: "seollal"}, 16), ({CONF_SHOW_AGE: False}, "-")):
         # When 옵션을 저장하면
         result = await hass.config_entries.options.async_init(entry.entry_id)
-        await hass.config_entries.options.async_configure(result["flow_id"], options | changed)
+        await submit_options(hass, result["flow_id"], options, age=changed)
         await hass.async_block_till_done()
         # Then
         assert hass.states.get("sensor.mom").attributes["korean_age"] == expected
 
 
-async def test_옵션_화면을_다시_열면_저장한_세는_나이_설정이_기본값이다(hass):
-    # Given 설날 기준, 표시 끔으로 저장한 항목
+# --- 세는 나이 칸은 생일일 때만 ------------------------------------------------
+
+def field_names(result):
+    return {key.schema for key in result["data_schema"].schema}
+
+
+async def open_options(hass, entry):
+    return await hass.config_entries.options.async_init(entry.entry_id)
+
+
+@pytest.mark.parametrize("flow", ["등록", "옵션"])
+async def test_첫_화면에는_세는_나이_칸이_없다(hass, flow):
+    # Given / When 등록 화면이나 옵션 화면을 열면
+    if flow == "등록":
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+    else:
+        entry = MockConfigEntry(domain=DOMAIN, version=2, unique_id="mom", data=user_input("1990-03-10"))
+        entry.add_to_hass(hass)
+        result = await open_options(hass, entry)
+    # Then 종류를 고르기 전이라 세는 나이 칸은 없다
+    assert not {CONF_SHOW_AGE, CONF_AGE_BASIS} & field_names(result)
+
+
+async def test_생일이_아닌_기념일은_세는_나이_화면_없이_바로_등록한다(hass):
+    # When 기념일 종류로 등록하면
+    result = await submit_user_step(hass, user_input("2008-10-03") | {CONF_TYPE: "wedding"})
+    # Then 바로 항목을 만들고 세는 나이 설정은 저장하지 않는다
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert not {CONF_SHOW_AGE, CONF_AGE_BASIS} & set(result["data"])
+
+
+async def test_생일로_등록하면_세는_나이_화면이_이어서_나온다(hass):
+    # When 생일로 첫 화면을 제출하면
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input("1990-03-10"))
+    # Then 세는 나이 화면이고 기본값은 표시·새해 첫날
+    assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "age")
+    assert field_names(result) == {CONF_SHOW_AGE, CONF_AGE_BASIS}
+    defaults = field_defaults(result)
+    assert (defaults[CONF_SHOW_AGE], defaults[CONF_AGE_BASIS]) == (True, "new_year")
+    # When 세는 나이 화면을 제출하면
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SHOW_AGE: False, CONF_AGE_BASIS: "seollal"}
+    )
+    # Then 첫 화면 값과 함께 저장한다
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == user_input("1990-03-10") | {CONF_SHOW_AGE: False, CONF_AGE_BASIS: "seollal"}
+
+
+async def test_옵션에서_생일이면_세는_나이_화면이_저장값을_기본값으로_나온다(hass):
+    # Given 설날 기준, 표시 끔으로 저장한 생일
     saved = {CONF_AGE_BASIS: "seollal", CONF_SHOW_AGE: False}
     entry = MockConfigEntry(
         domain=DOMAIN, version=2, unique_id="mom", data=user_input("1990-03-10"), options=saved
     )
     entry.add_to_hass(hass)
-    # When
-    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await open_options(hass, entry)
+    options = {k: v for k, v in user_input("1990-03-10").items() if k != CONF_UID}
+    # When 첫 화면을 제출하면
+    result = await hass.config_entries.options.async_configure(result["flow_id"], options)
     # Then
-    defaults = field_defaults(result)
-    assert {key: defaults[key] for key in saved} == saved
+    assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "age")
+    assert field_defaults(result) == saved
+    # When 세는 나이 화면을 제출하면
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_SHOW_AGE: True, CONF_AGE_BASIS: "new_year"}
+    )
+    # Then
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == options | {CONF_SHOW_AGE: True, CONF_AGE_BASIS: "new_year"}
+
+
+async def test_옵션에서_생일이_아니면_바로_저장하고_예전_세는_나이_설정은_남긴다(hass):
+    # Given 설날 기준으로 저장한 생일
+    saved = {CONF_AGE_BASIS: "seollal", CONF_SHOW_AGE: False}
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=2, unique_id="mom", data=user_input("1990-03-10"), options=saved
+    )
+    entry.add_to_hass(hass)
+    result = await open_options(hass, entry)
+    options = {k: v for k, v in user_input("1990-03-10").items() if k != CONF_UID}
+    # When 종류를 기타로 바꾸면
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], options | {CONF_TYPE: "etc"}
+    )
+    # Then 바로 저장되고, 다시 생일로 바꿀 때 쓸 세는 나이 설정은 그대로다
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == options | {CONF_TYPE: "etc"} | saved
+
+
+async def test_세는_나이_화면에서_끊긴_뒤에도_같은_고유_ID로_다시_등록하고_항목은_하나만_생긴다(hass):
+    # Given 생일 첫 화면을 제출하고 세는 나이 화면에서 멈춘 흐름
+    first = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    first = await hass.config_entries.flow.async_configure(first["flow_id"], user_input("1990-03-10"))
+    assert first["step_id"] == "age"
+    # When 같은 고유 ID로 새로 등록하면
+    second = await submit_user_step(hass, user_input("1990-03-10"))
+    # Then 막히지 않고 항목을 만든다
+    assert second["type"] is FlowResultType.CREATE_ENTRY
+    # And 멈춰 있던 흐름은 끝나서 이어서 저장할 수 없고 항목은 하나뿐이다
+    assert first["flow_id"] not in {flow["flow_id"] for flow in hass.config_entries.flow.async_progress()}
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
