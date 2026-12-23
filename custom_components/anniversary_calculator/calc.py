@@ -126,11 +126,20 @@ def _solar_in_year(anniv: YMD | date, year: int) -> date:
     return date(year, anniv.month, anniv.day)
 
 
-def solar_to_lunar(solar_date: date) -> str:
-    """양력 날짜를 음력 ISO 문자열로. 윤달이면 표시를 붙인다."""
+def _solar_to_lunar_iso(solar_date: date) -> str | None:
+    """양력 날짜를 음력 ISO 문자열로(윤달이면 표시). 변환 범위 밖이면 None."""
     calendar = KoreanLunarCalendar()
-    calendar.setSolarDate(solar_date.year, solar_date.month, solar_date.day)
+    if not calendar.setSolarDate(solar_date.year, solar_date.month, solar_date.day):
+        return None
     return calendar.LunarIsoFormat().replace(" Intercalation", INTERCALATION)
+
+
+def solar_to_lunar(solar_date: date) -> str:
+    """양력 날짜를 음력 ISO 문자열로. 윤달이면 표시를 붙인다.
+
+    변환 범위 밖이면 라이브러리 그대로 '0000-00-00'을 돌려준다(기존 lunar_date 값 유지).
+    """
+    return _solar_to_lunar_iso(solar_date) or "0000-00-00"
 
 
 def _upcoming_lunar(solar_date: date) -> str:
@@ -139,10 +148,7 @@ def _upcoming_lunar(solar_date: date) -> str:
     음력 30일이 없는 해에 29일로 보정했으면 보정한 날짜가 나온다. 입력한 원래 음력
     날짜(lunar_date)와 달라질 수 있으므로 카드는 이 값으로 그해 실제 날짜를 보여준다.
     """
-    calendar = KoreanLunarCalendar()
-    if not calendar.setSolarDate(solar_date.year, solar_date.month, solar_date.day):
-        return "-"
-    return calendar.LunarIsoFormat().replace(" Intercalation", INTERCALATION)
+    return _solar_to_lunar_iso(solar_date) or "-"
 
 
 def _lunar_to_solar(year: int, month: int, day: int, intercalation: bool) -> date | None:

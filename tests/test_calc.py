@@ -608,3 +608,17 @@ def test_다가올_양력_날짜가_음력_변환_범위_밖이면_다가올_음
     # Then D-Day는 구하지만 음력은 대시다
     assert attrs["upcoming_date"] == "2051-01-01"
     assert attrs["upcoming_lunar_date"] == "-"
+
+
+def test_윤달_30일_기념일은_윤달도_30일도_없는_해에_평달_29일로_온다():
+    # Given 음력 2012년 윤3월 30일. 2027년에는 윤3월이 없고 음력 3월은 29일까지
+    anniv = Anniversary(YMD(2012, 3, 30), lunar=True, intercalation=True)
+    # When
+    _, attrs = build_state(anniv, "anniversary", date(2027, 1, 1))
+    # Then 윤달 표시 없는 평달 29일
+    assert (attrs["upcoming_date"], attrs["upcoming_lunar_date"]) == ("2027-05-05", "2027-03-29")
+
+
+def test_변환_범위_밖_양력의_음력_문자열은_전처럼_0000_00_00이다():
+    # Given / When 음력으로 바꿀 수 없는 양력 날짜 / Then 기존 lunar_date 값 형식 유지
+    assert solar_to_lunar(date(2051, 1, 1)) == "0000-00-00"
