@@ -65,6 +65,7 @@ def test_양력_생일의_속성을_만든다():
         "past_days": 13430,
         "upcoming_count": 37,
         "upcoming_date": "2027-03-10",
+        "upcoming_lunar_date": solar_to_lunar(date(2027, 3, 10)),
         "korean_age": 37,
         "international_age": 36,
         "is_lunar": False,
@@ -543,3 +544,81 @@ def test_다가올_날짜만_변환_범위_밖이면_횟수도_대시다():
     _, attrs = build_state(anniv, "birth", date(2050, 6, 1))
     # Then
     assert attrs["upcoming_count"] == "-"
+
+
+# --- 다가올 기념일의 음력 날짜 ---------------------------------------------------
+
+LUNAR_DAY_30 = Anniversary(YMD(1994, 2, 30), lunar=True)
+
+
+def test_음력_30일이_없는_해에는_다가올_음력_날짜가_보정한_29일이다():
+    # Given 음력 1994-02-30생. 2026년 음력 2월은 29일까지(양력 2026-04-16)
+    # When
+    _, attrs = build_state(LUNAR_DAY_30, "birth", date(2026, 3, 1))
+    # Then 다가올 날의 음력은 29일이고, 원래 음력 날짜는 그대로다
+    assert (attrs["upcoming_date"], attrs["upcoming_lunar_date"]) == ("2026-04-16", "2026-02-29")
+    assert attrs["lunar_date"] == "1994-02-30"
+
+
+def test_음력_30일이_있는_해에는_다가올_음력_날짜도_30일이다():
+    # Given / When 2027년 음력 2월은 30일까지(양력 2027-04-06)
+    _, attrs = build_state(LUNAR_DAY_30, "birth", date(2027, 3, 1))
+    # Then
+    assert (attrs["upcoming_date"], attrs["upcoming_lunar_date"]) == ("2027-04-06", "2027-02-30")
+
+
+def test_윤달이_없는_해의_윤달_기념일은_다가올_음력_날짜가_평달이다():
+    # Given 음력 윤2월 10일(2023년). 2026년에는 윤2월이 없다
+    anniv = Anniversary(YMD(2023, 2, 10), lunar=True, intercalation=True)
+    # When
+    _, attrs = build_state(anniv, "anniversary", date(2026, 3, 1))
+    # Then
+    assert attrs["upcoming_lunar_date"] == "2026-02-10"
+    assert attrs["lunar_date"] == "2023-02-10 (윤달)"
+
+
+def test_윤달이_있는_해의_윤달_기념일은_다가올_음력_날짜에_윤달_표시가_붙는다():
+    # Given 음력 윤2월 10일(2023년). 2023년 윤2월 10일 = 양력 2023-03-31
+    anniv = Anniversary(YMD(2023, 2, 10), lunar=True, intercalation=True)
+    # When
+    _, attrs = build_state(anniv, "anniversary", date(2023, 3, 31))
+    # Then
+    assert attrs["upcoming_lunar_date"] == "2023-02-10 (윤달)"
+
+
+def test_양력_기념일도_다가올_날짜의_음력을_준다():
+    # Given 양력 2012-04-16, 오늘 2026-12-15 / When
+    _, attrs = build_state(Anniversary(date(2012, 4, 16)), "birth", TODAY)
+    # Then 2027-04-16의 음력
+    assert attrs["upcoming_lunar_date"] == solar_to_lunar(date(2027, 4, 16))
+
+
+def test_다가올_날짜를_구할_수_없으면_다가올_음력_날짜도_대시다():
+    # Given 2051년은 음력 변환 범위 밖
+    anniv = Anniversary(date(1990, 1, 1), lunar=True)
+    # When
+    _, attrs = build_state(anniv, "birth", date(2050, 6, 1))
+    # Then
+    assert attrs["upcoming_lunar_date"] == "-"
+
+
+def test_다가올_양력_날짜가_음력_변환_범위_밖이면_다가올_음력_날짜는_대시다():
+    # Given 양력 1990-01-01, 오늘 2050-06-01. 다가올 2051-01-01은 음력으로 바꿀 수 없다
+    _, attrs = build_state(Anniversary(date(1990, 1, 1)), "birth", date(2050, 6, 1))
+    # Then D-Day는 구하지만 음력은 대시다
+    assert attrs["upcoming_date"] == "2051-01-01"
+    assert attrs["upcoming_lunar_date"] == "-"
+
+
+def test_윤달_30일_기념일은_윤달도_30일도_없는_해에_평달_29일로_온다():
+    # Given 음력 2012년 윤3월 30일. 2027년에는 윤3월이 없고 음력 3월은 29일까지
+    anniv = Anniversary(YMD(2012, 3, 30), lunar=True, intercalation=True)
+    # When
+    _, attrs = build_state(anniv, "anniversary", date(2027, 1, 1))
+    # Then 윤달 표시 없는 평달 29일
+    assert (attrs["upcoming_date"], attrs["upcoming_lunar_date"]) == ("2027-05-05", "2027-03-29")
+
+
+def test_변환_범위_밖_양력의_음력_문자열은_전처럼_0000_00_00이다():
+    # Given / When 음력으로 바꿀 수 없는 양력 날짜 / Then 기존 lunar_date 값 형식 유지
+    assert solar_to_lunar(date(2051, 1, 1)) == "0000-00-00"

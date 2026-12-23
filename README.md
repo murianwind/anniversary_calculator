@@ -77,6 +77,7 @@
 - `past_days` : 오늘까지의 지난 날짜 일수
 - `upcoming_count` : 다가올 기념일의 연간 카운트
 - `upcoming_date` : 다가올 기념일 날짜
+- `upcoming_lunar_date` : 다가올 기념일 날짜의 음력 (음력 30일이 없는 해에 29일로 보정했으면 보정한 날짜, 계산할 수 없으면 `-`)
 - `korean_age` : 세는 나이 (생일이 아니거나, `MM-DD`이거나, 표시를 끄면 `-`)
 - `international_age` : 만 나이 (생일이 아니거나 `MM-DD`이면 `-`)
 - `is_lunar` : 음력 여부
