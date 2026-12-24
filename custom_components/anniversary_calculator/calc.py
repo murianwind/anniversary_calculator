@@ -152,10 +152,20 @@ def _upcoming_lunar(solar_date: date) -> str:
 
 
 def _lunar_to_solar(year: int, month: int, day: int, intercalation: bool) -> date | None:
-    """음력 날짜를 양력으로. 없는 날짜이거나 변환 범위 밖이면 None."""
+    """음력 날짜를 양력으로. 그 해에 없는 윤달은 평달로 계산한다.
+
+    없는 날짜이거나 변환 범위 밖이면 None.
+    """
     calendar = KoreanLunarCalendar()
-    calendar.setLunarDate(year, month, day, intercalation)
-    return _parse_iso(calendar.SolarIsoFormat())
+    # 실패 때 SolarIsoFormat()이 무엇을 돌려줄지는 라이브러리 버전마다 다르다
+    # (0.3.x는 0000-00-00, 0.4.0부터는 오늘 날짜). 그래서 반환값으로 판단한다.
+    if calendar.setLunarDate(year, month, day, intercalation):
+        return _parse_iso(calendar.SolarIsoFormat())
+    # 0.3.x는 그 해에 없는 윤달을 스스로 평달로 바꿨지만 0.4.0부터는 실패로 답한다.
+    # 윤달 자체가 없을 때(그 달 1일도 안 될 때)만 평달로 계산해 예전 동작을 유지한다.
+    if intercalation and not KoreanLunarCalendar().setLunarDate(year, month, 1, True):
+        return _lunar_to_solar(year, month, day, False)
+    return None
 
 
 def _lunar_in_year(anniv: Anniversary, year: int) -> date | None:
