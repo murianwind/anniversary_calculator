@@ -4,4 +4,4 @@
 # 이 묶음 없이 설치되는 최신 habluetooth에는 그 대상 함수가 없어 테스트가 시작하지 못한다.
 # TODO: pytest-homeassistant가 기본 설치만으로 동작하게 고쳐지면 [bluetooth]를 뺀다.
 pytest-homeassistant[bluetooth]>=2026.12.0
-korean-lunar-calendar==0.3.1
+korean-lunar-calendar==0.4.0

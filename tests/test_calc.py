@@ -622,3 +622,51 @@ def test_윤달_30일_기념일은_윤달도_30일도_없는_해에_평달_29일
 def test_변환_범위_밖_양력의_음력_문자열은_전처럼_0000_00_00이다():
     # Given / When 음력으로 바꿀 수 없는 양력 날짜 / Then 기존 lunar_date 값 형식 유지
     assert solar_to_lunar(date(2051, 1, 1)) == "0000-00-00"
+
+
+def test_라이브러리가_없는_날짜라고_답하면_양력_날짜는_없다(monkeypatch):
+    # Given: 라이브러리가 없는 음력 날짜에 실패(False)를 돌려주면서도, 양력 문자열에는 다른 날짜를 남긴다
+    #        (korean-lunar-calendar 0.4.0부터 실패 때 SolarIsoFormat이 오늘 날짜를 돌려준다)
+    class FakeCalendar:
+        def setLunarDate(self, year, month, day, intercalation):
+            return False
+
+        def SolarIsoFormat(self):
+            return "2026-12-24"
+
+    monkeypatch.setattr(calc, "KoreanLunarCalendar", FakeCalendar)
+    # When: 음력 2026-02-30을 양력으로 바꾸면
+    # Then: 그 문자열을 쓰지 않고 없는 날짜(None)로 본다
+    assert calc._lunar_to_solar(2026, 2, 30, False) is None
+
+
+def test_라이브러리가_그_해에_없는_윤달을_실패로_답하면_평달로_계산한다(monkeypatch):
+    # Given: 라이브러리가 그 해에 없는 윤달을 평달로 바꾸지 않고 실패(False)로 답한다
+    #        (korean-lunar-calendar 0.4.0부터의 동작)
+    class FakeCalendar:
+        def setLunarDate(self, year, month, day, intercalation):
+            self.solar = None if intercalation else f"{year}-02-25"
+            return not intercalation
+
+        def SolarIsoFormat(self):
+            return self.solar or "2026-12-24"
+
+    monkeypatch.setattr(calc, "KoreanLunarCalendar", FakeCalendar)
+    # When: 1990년(윤2월 없음)의 윤2월 1일을 양력으로 바꾸면
+    # Then: 예전처럼 평달 2월 1일의 양력 날짜가 나온다
+    assert calc._lunar_to_solar(1990, 2, 1, True) == date(1990, 2, 25)
+
+
+def test_윤달은_있는데_그_날짜가_없으면_평달로_바꾸지_않는다(monkeypatch):
+    # Given: 그 해에 윤달은 있지만(1일은 변환됨) 30일은 없다
+    class FakeCalendar:
+        def setLunarDate(self, year, month, day, intercalation):
+            self.ok = day != 30
+            return self.ok
+
+        def SolarIsoFormat(self):
+            return "2025-07-25" if self.ok else "2026-12-24"
+
+    monkeypatch.setattr(calc, "KoreanLunarCalendar", FakeCalendar)
+    # When: 윤6월 30일을 바꾸면 Then: 없는 날짜다(보정은 _lunar_in_year가 따로 한다)
+    assert calc._lunar_to_solar(2025, 6, 30, True) is None
