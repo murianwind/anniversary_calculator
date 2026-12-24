@@ -10,13 +10,15 @@ updates:
 
   # requirements_test.txt의 고정 버전을 올린다. HA 테스트 도구(pytest-homeassistant)는 상한 없이 늘 최신을 받으므로 올리지 않는다.
   # korean-lunar-calendar는 custom_components/anniversary_calculator/manifest.json의 requirements와 같은 버전으로 둔다.
-  # Dependabot은 manifest.json을 읽지 못하므로, 이 PR이 오면 같은 PR에서 manifest.json의 버전도 함께 올린다.
+  # Dependabot은 manifest.json을 읽지 못하므로, 이 PR이 오면 같은 PR에서 manifest.json의 버전도 함께 올린다
+  # (어긋나면 tests/test_dependency_pins.py가 실패한다).
+  # pytest-homeassistant는 추가 묶음 표기([bluetooth])까지 맞도록 * 로 뺀다.
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "weekly"
     ignore:
-      - dependency-name: "pytest-homeassistant"
+      - dependency-name: "pytest-homeassistant*"
     groups:
       pip-dependencies:
         patterns:
